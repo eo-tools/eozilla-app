@@ -20,43 +20,65 @@ export function SelectiveCompositionField({
   options: Field[];
 }) {
   const discriminator = ctx.field.schema.discriminator;
-  const activeIndex = findActiveOptionIndex(ctx.value, options, discriminator);
-  const [optionValues, setOptionValues] = useState<JsonValue[]>(() =>
-    options.map((option, index) =>
+  const [state, setState] = useState(createState);
+
+  if (state.options !== options) {
+    setState(createState());
+  } else if (!Object.is(state.value, ctx.value)) {
+    // Cuiman can send the edited value back as a new JSON object.
+    const isLocalEdit =
+      JSON.stringify(state.drafts[state.activeIndex]) ===
+      JSON.stringify(ctx.value);
+    const activeIndex = isLocalEdit
+      ? state.activeIndex
+      : findActiveOptionIndex(ctx.value, options, discriminator);
+    const drafts = [...state.drafts];
+    drafts[activeIndex] =
+      ctx.value === undefined
+        ? createJsonValueForSchema(options[activeIndex]!.schema)
+        : ctx.value;
+    setState({ ...state, value: ctx.value, activeIndex, drafts });
+  }
+
+  const { activeIndex, drafts } = state;
+  function createState() {
+    const activeIndex = findActiveOptionIndex(
+      ctx.value,
+      options,
+      discriminator,
+    );
+    const drafts = options.map((option, index) =>
       index === activeIndex && ctx.value !== undefined
         ? ctx.value
         : createJsonValueForSchema(option.schema),
-    ),
-  );
-  const activeOption = options[activeIndex] ?? options[0]!;
-  const activeValue =
-    ctx.value ??
-    optionValues[activeIndex] ??
-    createJsonValueForSchema(activeOption.schema);
+    );
+    return { options, value: ctx.value, activeIndex, drafts };
+  }
+
+  function changeOption(nextIndex: number, nextValue: JsonValue) {
+    const nextDrafts = [...drafts];
+    nextDrafts[nextIndex] = nextValue;
+    setState({ ...state, activeIndex: nextIndex, drafts: nextDrafts });
+    ctx.onChange(nextValue);
+  }
 
   return (
     <FieldShell field={ctx.field} hideLabel={ctx.hideLabel}>
       <Tabs
         value={String(activeIndex)}
         onChange={(value) => {
-          if (ctx.disabled) {
+          const nextIndex = Number(value);
+          const nextOption = options[nextIndex];
+          if (ctx.disabled || value === null || !nextOption) {
             return;
           }
-          const nextIndex = Number(value ?? "0");
-          const nextOption = options[nextIndex] ?? options[0]!;
           const nextValue = withCompositionDiscriminatorValue(
-            optionValues[nextIndex] ??
-              createJsonValueForSchema(nextOption.schema),
+            drafts[nextIndex]!,
             nextOption.schema,
             discriminator,
             nextIndex,
           );
-          setOptionValues((current) => {
-            const next = [...current];
-            next[nextIndex] = nextValue;
-            return next;
-          });
-          ctx.onChange(nextValue);
+          changeOption(nextIndex, nextValue);
         }}
       >
         <Tabs.List>
@@ -72,16 +94,9 @@ export function SelectiveCompositionField({
         </Tabs.List>
         <Tabs.Panel value={String(activeIndex)}>
           {ctx.generator.renderField(
-            activeOption,
-            activeValue,
-            (nextValue) => {
-              setOptionValues((current) => {
-                const next = [...current];
-                next[activeIndex] = nextValue;
-                return next;
-              });
-              ctx.onChange(nextValue);
-            },
+            state.options[activeIndex]!,
+            drafts[activeIndex]!,
+            (nextValue) => changeOption(activeIndex, nextValue),
             {
               hideLabel: true,
               hideAdvanced: ctx.hideAdvanced,

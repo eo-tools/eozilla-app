@@ -2,6 +2,9 @@
 
 ### Fixes
 
+- Process input tabs remain selectable when `oneOf` or `anyOf` options share
+  a type or default value, including text, date, and date-time options.
+  (#117, [eozilla #266](https://github.com/eo-tools/eozilla/issues/266))
 - Deselected process outputs are now omitted from Cuiman-launched execution
   requests instead of being sent as `null`, avoiding HTTP 422 responses.
   (#115, [eozilla #264](https://github.com/eo-tools/eozilla/issues/264))
