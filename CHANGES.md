@@ -2,6 +2,8 @@
 
 ### Fixes
 
+- The selected process stays active when the process list refreshes in a
+  different order. (#124, [eozilla #277](https://github.com/eo-tools/eozilla/issues/277))
 - Deselected process outputs are now omitted from Cuiman-launched execution
   requests instead of being sent as `null`, avoiding HTTP 422 responses.
   (#115, [eozilla #264](https://github.com/eo-tools/eozilla/issues/264))
