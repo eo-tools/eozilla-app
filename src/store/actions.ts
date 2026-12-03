@@ -12,6 +12,7 @@ import {
   type ServiceOptionsInput,
   type Service,
   type ProcessRequest,
+  type ProcessSummary,
 } from "@/service";
 import { invalidateSWRKeys } from "@/service/swr";
 import { getErrorMessage, type Optional } from "@/utils/common";
@@ -145,6 +146,17 @@ export function setService(service: Service | null) {
 
 export function activateProcess(processId: Optional<string>) {
   setAppState({ processId: !processId ? undefined : processId });
+}
+
+export function updateProcessSelection(processes: ProcessSummary[]) {
+  const { processId } = getAppState();
+  if (processes.some((process) => process.id === processId)) {
+    return;
+  }
+  const nextProcessId = processes[0]?.id;
+  if (nextProcessId !== processId) {
+    activateProcess(nextProcessId);
+  }
 }
 
 export function executeActiveProcess(
