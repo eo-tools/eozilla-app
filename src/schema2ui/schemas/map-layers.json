@@ -1,0 +1,50 @@
+{
+  "title": "Map layers",
+  "description": "Use Pick feature to select a sample area near the center of either map. The station markers provide context.",
+  "type": "object",
+  "properties": {
+    "geometry": {
+      "title": "Geometry",
+      "type": "string",
+      "format": "wkt",
+      "x-ui-map": {
+        "layers": [
+          {
+            "title": "Sample areas",
+            "type": "geojson",
+            "url": "/src/schema2ui/data/map-areas.json",
+            "selectable": true
+          },
+          {
+            "title": "Monitoring stations",
+            "type": "geojson",
+            "url": "/src/schema2ui/data/map-stations.json"
+          }
+        ]
+      }
+    },
+    "bbox": {
+      "title": "Bounding box",
+      "type": "array",
+      "format": "bbox",
+      "items": { "type": "number" },
+      "minItems": 4,
+      "maxItems": 4,
+      "x-ui-map": {
+        "layers": [
+          {
+            "title": "Sample areas",
+            "type": "geojson",
+            "url": "/src/schema2ui/data/map-areas.json",
+            "selectable": true
+          },
+          {
+            "title": "Monitoring stations",
+            "type": "geojson",
+            "url": "/src/schema2ui/data/map-stations.json"
+          }
+        ]
+      }
+    }
+  }
+}
