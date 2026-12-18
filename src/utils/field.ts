@@ -33,6 +33,14 @@ export interface FieldGroup {
 export type FieldLayout = "row" | "column" | FieldGroup;
 export type UiConditionExpression = boolean | string;
 
+/** A GeoJSON overlay configured by a map input schema. */
+export interface MapLayerConfig {
+  title: string;
+  type: "geojson";
+  url: string;
+  selectable?: boolean;
+}
+
 export interface XUi {
   widget?: string;
   layout?: FieldLayout;
@@ -48,6 +56,7 @@ export interface XUi {
   maximum?: number;
   step?: number;
   separator?: string;
+  "map-layers"?: MapLayerConfig[];
 }
 
 export interface FieldBase<S extends JsonSchema> extends XUi {

@@ -1,6 +1,6 @@
 import { MantineProvider } from "@mantine/core";
-import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { getFieldFromSchema } from "@/utils/field";
@@ -22,6 +22,7 @@ describe("MapField", () => {
     expect(markup).toContain('aria-label="Draw rectangle"');
     expect(markup).toContain('aria-label="Draw polygon"');
     expect(markup).not.toContain('aria-label="Delete geometry"');
+    expect(markup).not.toContain('aria-label="Pick feature"');
   });
 
   it("shows the delete control for WKT values that already contain geometry", () => {
@@ -89,6 +90,26 @@ describe("MapField", () => {
     expect(markup).not.toContain('aria-label="Delete geometry"');
     expect(markup).not.toContain('aria-label="Draw rectangle"');
     expect(markup).not.toContain('aria-label="Draw polygon"');
+  });
+
+  it("keeps reference-only overlays display-only", () => {
+    const field = getFieldFromSchema("geometry", {
+      type: "string",
+      "x-ui-widget": "map",
+      "x-ui-map-layers": [
+        {
+          title: "Reference areas",
+          type: "geojson",
+          url: "/reference.geojson",
+        },
+      ],
+    });
+
+    const markup = renderMapField(
+      <MapField field={field} value="" onChange={vi.fn()} />,
+    );
+
+    expect(markup).not.toContain('aria-label="Pick feature"');
   });
 });
 

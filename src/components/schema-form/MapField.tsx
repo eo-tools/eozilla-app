@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Box, Stack, useComputedColorScheme } from "@mantine/core";
-import { IconPolygon, IconRectangle, IconTrash } from "@tabler/icons-react";
+import {
+  IconPointer,
+  IconPolygon,
+  IconRectangle,
+  IconTrash,
+} from "@tabler/icons-react";
 
 import Feature from "ol/Feature";
 import Map from "ol/Map";
+import type MapBrowserEvent from "ol/MapBrowserEvent";
 import View from "ol/View";
+import type Geometry from "ol/geom/Geometry";
 import { fromExtent } from "ol/geom/Polygon";
 import Draw, { createBox } from "ol/interaction/Draw";
 import Modify from "ol/interaction/Modify";
@@ -19,6 +26,7 @@ import "ol/ol.css";
 import "./MapField.css";
 
 import { FieldShell } from "./FieldShell";
+import { useMapLayers } from "./mapFieldLayers";
 import type { Field } from "@/utils/field";
 
 type BBox = [number, number, number, number];
@@ -35,6 +43,7 @@ interface MapFieldProps {
 }
 
 type DrawMode = "polygon" | "rectangle";
+type MapTool = DrawMode | "pick";
 type DrawSketchState = {
   sketchFeature_: unknown;
   sketchPoint_: unknown;
@@ -70,7 +79,7 @@ export function MapField({
   const mapRef = useRef<Map | null>(null);
   const vectorSource = useMemo(() => new VectorSource(), []);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [drawMode, setDrawMode] = useState<DrawMode>("rectangle");
+  const [tool, setTool] = useState<MapTool>("rectangle");
   const colorScheme = useComputedColorScheme();
   const hasGeometry = hasMapValue(valueType, value);
   const handleDelete = () => {
@@ -90,6 +99,7 @@ export function MapField({
     const layer = new VectorLayer({
       source: vectorSource,
       style: polygonStyle,
+      zIndex: 1,
     });
     const backgroundLayer = new TileLayer({
       className: "map-field-basemap",
@@ -112,10 +122,46 @@ export function MapField({
     };
   }, [vectorSource]);
 
+  const { hasSelectableLayers, warnings } = useMapLayers(
+    mapRef,
+    field["map-layers"],
+  );
+  const picking = tool === "pick" && hasSelectableLayers;
+  const drawMode =
+    valueType === "wkt" && tool === "polygon" ? tool : "rectangle";
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || disabled) {
       return;
+    }
+
+    if (picking) {
+      const handlePick = (event: MapBrowserEvent) => {
+        const nextValue = map.forEachFeatureAtPixel(
+          event.pixel,
+          (feature) => {
+            if (!(feature instanceof Feature)) {
+              return;
+            }
+            if (
+              valueType === "wkt" &&
+              !isPolygonGeometry(feature.getGeometry())
+            ) {
+              return;
+            }
+            const value = getValueFromFeature(feature, valueType);
+            return Array.isArray(value) && !hasArea(value) ? undefined : value;
+          },
+          { layerFilter: (layer) => layer.get("selectable") === true },
+        );
+        if (nextValue !== undefined) {
+          setErrorMessage(null);
+          onChange(nextValue);
+        }
+      };
+      map.on("singleclick", handlePick);
+      return () => map.un("singleclick", handlePick);
     }
 
     const modify = new Modify({
@@ -133,18 +179,15 @@ export function MapField({
     return () => {
       map.removeInteraction(modify);
     };
-  }, [disabled, onChange, valueType, vectorSource]);
+  }, [disabled, onChange, picking, valueType, vectorSource]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || disabled) {
+    if (!map || disabled || picking) {
       return;
     }
 
-    const draw = createDrawInteraction(
-      valueType === "bbox" ? "rectangle" : drawMode,
-      vectorSource,
-    );
+    const draw = createDrawInteraction(drawMode);
     draw.on("drawend", (event) => {
       syncValueFromFeature(event.feature, valueType, onChange, setErrorMessage);
     });
@@ -156,7 +199,7 @@ export function MapField({
       cleanupHoverPointerHandlers();
       map.removeInteraction(draw);
     };
-  }, [disabled, drawMode, onChange, valueType, vectorSource]);
+  }, [disabled, drawMode, onChange, picking, valueType]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -180,7 +223,7 @@ export function MapField({
               overflow: "hidden",
             }}
           />
-          {valueType === "wkt" || hasGeometry ? (
+          {valueType === "wkt" || hasSelectableLayers || hasGeometry ? (
             <Box
               className="ol-unselectable ol-control"
               style={{
@@ -193,33 +236,50 @@ export function MapField({
                 gap: "2px",
               }}
             >
+              {valueType === "wkt" || hasSelectableLayers ? (
+                <button
+                  type="button"
+                  aria-label="Draw rectangle"
+                  aria-pressed={!picking && drawMode === "rectangle"}
+                  title="Draw rectangle"
+                  disabled={disabled}
+                  onClick={() => setTool("rectangle")}
+                  style={
+                    !picking && drawMode === "rectangle"
+                      ? activeControlStyle
+                      : undefined
+                  }
+                >
+                  <IconRectangle size={14} />
+                </button>
+              ) : null}
               {valueType === "wkt" ? (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Draw rectangle"
-                    title="Draw rectangle"
-                    disabled={disabled}
-                    onClick={() => setDrawMode("rectangle")}
-                    style={
-                      drawMode === "rectangle" ? activeControlStyle : undefined
-                    }
-                  >
-                    <IconRectangle size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Draw polygon"
-                    title="Draw polygon"
-                    disabled={disabled}
-                    onClick={() => setDrawMode("polygon")}
-                    style={
-                      drawMode === "polygon" ? activeControlStyle : undefined
-                    }
-                  >
-                    <IconPolygon size={14} />
-                  </button>
-                </>
+                <button
+                  type="button"
+                  aria-label="Draw polygon"
+                  aria-pressed={drawMode === "polygon"}
+                  title="Draw polygon"
+                  disabled={disabled}
+                  onClick={() => setTool("polygon")}
+                  style={
+                    drawMode === "polygon" ? activeControlStyle : undefined
+                  }
+                >
+                  <IconPolygon size={14} />
+                </button>
+              ) : null}
+              {hasSelectableLayers ? (
+                <button
+                  type="button"
+                  aria-label="Pick feature"
+                  aria-pressed={picking}
+                  title="Pick feature"
+                  disabled={disabled}
+                  onClick={() => setTool("pick")}
+                  style={picking ? activeControlStyle : undefined}
+                >
+                  <IconPointer size={14} />
+                </button>
               ) : null}
               {hasGeometry ? (
                 <button
@@ -240,6 +300,11 @@ export function MapField({
             {errorMessage}
           </Alert>
         ) : null}
+        {warnings.map((warning, index) => (
+          <Alert key={index} color="yellow" variant="light" py="xs">
+            {warning}
+          </Alert>
+        ))}
       </Stack>
     </FieldShell>
   );
@@ -265,9 +330,8 @@ function syncSourceFromValue(
       dataProjection: "EPSG:4326",
       featureProjection: "EPSG:3857",
     });
-    const geometry = feature.getGeometry();
-    if (!geometry || geometry.getType() !== "Polygon") {
-      setErrorMessage("Map fields currently support one POLYGON WKT value.");
+    if (!isPolygonGeometry(feature.getGeometry())) {
+      setErrorMessage("Expected a POLYGON or MULTIPOLYGON WKT value.");
       return;
     }
 
@@ -275,7 +339,9 @@ function syncSourceFromValue(
     fitMapToFeature(map, feature);
     setErrorMessage(null);
   } catch {
-    setErrorMessage("Invalid geometry string. Expected a POLYGON WKT value.");
+    setErrorMessage(
+      "Invalid geometry string. Expected POLYGON or MULTIPOLYGON WKT.",
+    );
   }
 }
 
@@ -322,37 +388,46 @@ function fitMapToFeature(map: Map | null, feature: Feature) {
 }
 
 function syncValueFromFeature(
-  feature: Parameters<WKT["writeFeature"]>[0],
+  feature: Feature,
   valueType: MapValueType,
   onChange: (value: string | BBox) => void,
   setErrorMessage: (message: string | null) => void,
 ) {
-  if (valueType === "bbox") {
-    const geometry = feature.getGeometry();
-    if (!geometry) {
-      setErrorMessage("No bbox geometry was drawn.");
-      return;
-    }
+  const value = getValueFromFeature(feature, valueType);
+  if (value !== undefined) {
+    setErrorMessage(null);
+    onChange(value);
+  }
+}
 
+function getValueFromFeature(
+  feature: Feature,
+  valueType: MapValueType,
+): string | BBox | undefined {
+  const geometry = feature.getGeometry();
+  if (!geometry || !geometry.getExtent().every(Number.isFinite)) {
+    return;
+  }
+
+  if (valueType === "bbox") {
     const extent = transformExtent(
       geometry.getExtent(),
       "EPSG:3857",
       "EPSG:4326",
     );
-    const bbox: BBox = [extent[0], extent[1], extent[2], extent[3]];
-    setErrorMessage(null);
-    onChange(bbox);
-    return;
+    return [extent[0], extent[1], extent[2], extent[3]];
   }
 
-  setErrorMessage(null);
-  onChange(
-    wktFormat.writeFeature(feature, {
-      dataProjection: "EPSG:4326",
-      featureProjection: "EPSG:3857",
-      decimals: 6,
-    }),
-  );
+  return wktFormat.writeFeature(feature, {
+    dataProjection: "EPSG:4326",
+    featureProjection: "EPSG:3857",
+    decimals: 6,
+  });
+}
+
+function isPolygonGeometry(geometry: Geometry | undefined) {
+  const type = geometry?.getType();
+  return type === "Polygon" || type === "MultiPolygon";
 }
 
 function hasMapValue(valueType: MapValueType, value: string | number[]) {
@@ -369,25 +444,17 @@ function hasArea([minLon, minLat, maxLon, maxLat]: BBox) {
   return minLon !== maxLon && minLat !== maxLat;
 }
 
-function createDrawInteraction(drawMode: DrawMode, source: VectorSource) {
-  const draw = new Draw(
+function createDrawInteraction(drawMode: DrawMode) {
+  return new Draw(
     drawMode === "rectangle"
       ? {
-          source,
           type: "Circle",
           geometryFunction: createBox(),
         }
       : {
-          source,
           type: "Polygon",
         },
   );
-
-  draw.on("drawstart", () => {
-    source.clear();
-  });
-
-  return draw;
 }
 
 function setupHoverPointerHandlers(draw: Draw, map: Map) {
