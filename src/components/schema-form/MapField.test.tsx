@@ -95,14 +95,15 @@ describe("MapField", () => {
   it("keeps reference-only overlays display-only", () => {
     const field = getFieldFromSchema("geometry", {
       type: "string",
-      "x-ui-widget": "map",
-      "x-ui-map-layers": [
-        {
-          title: "Reference areas",
-          type: "geojson",
-          url: "/reference.geojson",
-        },
-      ],
+      "x-ui-map": {
+        layers: [
+          {
+            title: "Reference areas",
+            type: "geojson",
+            url: "/reference.geojson",
+          },
+        ],
+      },
     });
 
     const markup = renderMapField(
@@ -110,6 +111,20 @@ describe("MapField", () => {
     );
 
     expect(markup).not.toContain('aria-label="Pick feature"');
+  });
+
+  it("warns when map layers are configured with a non-array value", () => {
+    const field = getFieldFromSchema("geometry", {
+      type: "string",
+      "x-ui-map": { layers: "invalid" },
+    });
+
+    const markup = renderMapField(
+      <MapField field={field} value="" onChange={vi.fn()} />,
+    );
+
+    expect(markup).toContain("Expected x-ui-map.layers to be an array.");
+    expect(markup).toContain('aria-label="Draw polygon"');
   });
 });
 

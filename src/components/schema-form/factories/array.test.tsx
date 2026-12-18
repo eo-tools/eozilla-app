@@ -22,7 +22,12 @@ const bboxSchema = {
   minItems: 4,
   maxItems: 4,
 } satisfies ArraySchema;
-const bboxHints = [{ "x-ui-widget": "map" }, { format: "bbox" }];
+const bboxHints = [
+  { "x-ui-widget": "map" },
+  { format: "bbox" },
+  { "x-ui-map": {} },
+  { format: "bbox", "x-ui-widget": "editor", "x-ui-map": {} },
+];
 
 describe("arrayFieldFactory", () => {
   it("scores non-nullable array fields", () => {

@@ -7,20 +7,21 @@
       "title": "Geometry",
       "type": "string",
       "format": "wkt",
-      "x-ui-widget": "map",
-      "x-ui-map-layers": [
-        {
-          "title": "Sample areas",
-          "type": "geojson",
-          "url": "/src/schema2ui/data/map-areas.json",
-          "selectable": true
-        },
-        {
-          "title": "Monitoring stations",
-          "type": "geojson",
-          "url": "/src/schema2ui/data/map-stations.json"
-        }
-      ]
+      "x-ui-map": {
+        "layers": [
+          {
+            "title": "Sample areas",
+            "type": "geojson",
+            "url": "/src/schema2ui/data/map-areas.json",
+            "selectable": true
+          },
+          {
+            "title": "Monitoring stations",
+            "type": "geojson",
+            "url": "/src/schema2ui/data/map-stations.json"
+          }
+        ]
+      }
     },
     "bbox": {
       "title": "Bounding box",
@@ -29,19 +30,21 @@
       "items": { "type": "number" },
       "minItems": 4,
       "maxItems": 4,
-      "x-ui-map-layers": [
-        {
-          "title": "Sample areas",
-          "type": "geojson",
-          "url": "/src/schema2ui/data/map-areas.json",
-          "selectable": true
-        },
-        {
-          "title": "Monitoring stations",
-          "type": "geojson",
-          "url": "/src/schema2ui/data/map-stations.json"
-        }
-      ]
+      "x-ui-map": {
+        "layers": [
+          {
+            "title": "Sample areas",
+            "type": "geojson",
+            "url": "/src/schema2ui/data/map-areas.json",
+            "selectable": true
+          },
+          {
+            "title": "Monitoring stations",
+            "type": "geojson",
+            "url": "/src/schema2ui/data/map-stations.json"
+          }
+        ]
+      }
     }
   }
 }

@@ -41,8 +41,14 @@ export interface MapLayerConfig {
   selectable?: boolean;
 }
 
+/** Options for a map editor configured by an input schema. */
+export interface MapConfig {
+  layers?: MapLayerConfig[];
+}
+
 export interface XUi {
   widget?: string;
+  map?: MapConfig;
   layout?: FieldLayout;
   order?: number;
   advanced?: boolean;
@@ -56,7 +62,6 @@ export interface XUi {
   maximum?: number;
   step?: number;
   separator?: string;
-  "map-layers"?: MapLayerConfig[];
 }
 
 export interface FieldBase<S extends JsonSchema> extends XUi {
@@ -160,6 +165,10 @@ export function getFieldFromSchema(name: string, schema: JsonSchema): Field {
       xUi[key.substring(2)] = schemaObject[key];
     }
   });
+
+  if (isObject(xUi.map)) {
+    xUi.widget = "map";
+  }
 
   const dynamicExpressions = compileUiExpressions(xUi);
   const fieldBase = { name, schema, ...xUi };

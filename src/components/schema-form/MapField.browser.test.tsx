@@ -51,20 +51,28 @@ describe.skipIf(typeof document === "undefined")("MapField overlays", () => {
     async (valueType) => {
       const field = getFieldFromSchema("area", {
         ...(valueType === "wkt"
-          ? { type: "string", format: "wkt", "x-ui-widget": "map" }
+          ? { type: "string", format: "wkt" }
           : {
               type: "array",
               format: "bbox",
               items: { type: "number" },
               minItems: 4,
               maxItems: 4,
+              "x-ui-widget": "editor",
             }),
-        "x-ui-map-layers": [
-          { title: "Areas", type: "geojson", url: "/areas", selectable: true },
-          { title: "Reference", type: "geojson", url: "/reference" },
-          { title: "Unavailable", type: "geojson", url: "/unavailable" },
-          { title: "Invalid GeoJSON", type: "geojson", url: "/invalid" },
-        ],
+        "x-ui-map": {
+          layers: [
+            {
+              title: "Areas",
+              type: "geojson",
+              url: "/areas",
+              selectable: true,
+            },
+            { title: "Reference", type: "geojson", url: "/reference" },
+            { title: "Unavailable", type: "geojson", url: "/unavailable" },
+            { title: "Invalid GeoJSON", type: "geojson", url: "/invalid" },
+          ],
+        },
       });
       vi.stubGlobal(
         "fetch",

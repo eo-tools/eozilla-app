@@ -124,7 +124,7 @@ export function MapField({
 
   const { hasSelectableLayers, warnings } = useMapLayers(
     mapRef,
-    field["map-layers"],
+    field.map?.layers,
   );
   const picking = tool === "pick" && hasSelectableLayers;
   const drawMode =

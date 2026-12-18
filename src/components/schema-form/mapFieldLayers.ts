@@ -89,7 +89,7 @@ function readMapLayerConfiguration(configuration: unknown) {
     return { layers, configurationWarnings };
   }
   if (!Array.isArray(configuration)) {
-    configurationWarnings.push("Expected x-ui-map-layers to be an array.");
+    configurationWarnings.push("Expected x-ui-map.layers to be an array.");
     return { layers, configurationWarnings };
   }
 
