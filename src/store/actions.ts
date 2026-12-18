@@ -13,7 +13,7 @@ import {
   type Service,
   type ProcessRequest,
 } from "@/service";
-import { invalidateSWRKeys } from "@/service/swr";
+import { clearSWRKeys, invalidateSWRKeys } from "@/service/swr";
 import { getErrorMessage, type Optional } from "@/utils/common";
 import { storage } from "@/state/storage";
 import { cloneProcessRequest } from "@/state/jobRequests";
@@ -30,12 +30,28 @@ export function closeDialog() {
 }
 
 export function resetState() {
-  storage.deleteServiceProviderSelection();
-  const { service } = getAppState();
+  const { service, serviceProviderId } = getAppState();
+  clearServiceSelection(serviceProviderId);
   if (service) {
     void service.close();
   }
-  setAppState(createInitialAppState(), true);
+
+  setAppState(
+    {
+      ...createInitialAppState(),
+      serviceProviderId: null,
+      dialogId: "service",
+    },
+    true,
+  );
+}
+
+function clearServiceSelection(providerId: string | null) {
+  if (providerId === "configured") {
+    storage.deleteSavedServiceProviderSelection();
+  } else {
+    storage.deleteServiceProviderSelection();
+  }
 }
 
 export function copyJsonToClipboard(value: unknown) {
@@ -77,20 +93,39 @@ export function setProcessEditorMode(mode: ProcessEditorMode) {
 ////////////////////////////////////////
 // Service actions
 
+export function rejectConfiguredLogin(error: unknown) {
+  if (getAppState().serviceProviderId !== "configured") return;
+  storage.clearConfiguredCredentials();
+  setAppState({
+    serviceProviderId: null,
+    dialogId: "service",
+    dialogData: error,
+  });
+}
+
 export async function signIn(
   serviceProviderId: string,
   options: ServiceOptionsInput<ServiceOptions>,
 ) {
   const provider = getServiceProvider(serviceProviderId);
+  const configured = serviceProviderId === "configured";
+  if (configured) {
+    // Stop SWR retrying the previous connection while credentials change.
+    setAppState({ serviceProviderId: null, dialogData: undefined });
+  }
   storage.saveServiceProviderSelection({
     id: serviceProviderId,
     options,
   });
   try {
     await provider.signIn(options);
+    if (configured) {
+      // Clear the previous session's data and request markers before subscribing.
+      await invalidateSWRKeys({ serviceProviderId }, true);
+    }
     setAppState({ serviceProviderId });
   } catch (e) {
-    storage.deleteServiceProviderSelection();
+    clearServiceSelection(serviceProviderId);
     console.error(e);
     throw e;
   }
@@ -99,15 +134,18 @@ export async function signIn(
 }
 
 export async function signOut() {
-  storage.deleteServiceProviderSelection();
-  const { service } = getAppState();
+  const { service, serviceProviderId: activeProviderId } = getAppState();
+  clearServiceSelection(activeProviderId);
   if (!service) {
     return;
   }
-  // invalidate all keys for ServiceProvider
-  // BEFORE changing the app store
   const serviceProviderId = service.providerId;
-  await invalidateSWRKeys({ serviceProviderId });
+  const configured = serviceProviderId === "configured";
+  if (configured) {
+    await clearSWRKeys({ serviceProviderId });
+  } else {
+    await invalidateSWRKeys({ serviceProviderId });
+  }
   try {
     const provider = getServiceProvider(serviceProviderId);
     await provider.signOut();
@@ -117,6 +155,7 @@ export async function signOut() {
   // Note, depending on the provider.signOut() action
   // we might never arrive here (e.g. due to a redirection).
   resetState();
+  if (configured) closeDialog();
 }
 
 export function setService(service: Service | null) {

@@ -112,7 +112,7 @@ export function ServiceDialogContent({
         <Stepper.Step allowStepClick={false} label="Ready" />
       </Stepper>
 
-      <Box flex={1} style={{ minHeight: 0, overflow: "auto" }}>
+      <Box flex={1} style={{ minHeight: 0 }}>
         {serviceError ? (
           <ServiceErrorView
             providerTitle={activeProvider?.meta.title}
@@ -121,7 +121,7 @@ export function ServiceDialogContent({
             onChooseAnother={onReset}
           />
         ) : !service && !serviceProviderId && !selectedProvider ? (
-          <Stack>
+          <Stack h="100%" style={{ overflow: "auto" }}>
             <Text>Please select a service to continue.</Text>
             <ServiceProviderList
               serviceProviders={serviceProviders}

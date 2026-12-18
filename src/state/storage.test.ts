@@ -189,6 +189,115 @@ describe("storage", () => {
     expect(storage.getActiveServiceProviderSelection()?.id).toBe("testing");
   });
 
+  async function signInOtherTab(options: Record<string, string>) {
+    // Another tab shares localStorage but has its own sessionStorage.
+    vi.resetModules();
+    vi.stubGlobal("sessionStorage", createStorageMock());
+    const { storage } = await import("./storage");
+    storage.saveTransientServiceProviderSelection({
+      id: "configured",
+      options,
+    });
+    storage.saveServiceProviderSelection({
+      id: "configured",
+      options: { ...options, username: "second", password: "second-secret" },
+    });
+    return storage;
+  }
+
+  it("keeps configured username and password together when another tab signs in", async () => {
+    const { storage } = storageModule;
+    const options = { apiUrl: "https://api.test/", authType: "basic" };
+    storage.saveTransientServiceProviderSelection({
+      id: "configured",
+      options,
+    });
+    const first = { ...options, username: "first", password: "first-secret" };
+    storage.saveServiceProviderSelection({ id: "configured", options: first });
+
+    await signInOtherTab(options);
+    expect(storage.getServiceProviderOptions("configured")).toEqual(first);
+  });
+
+  it.each([
+    { apiUrl: "https://other-api.test/" },
+    { loginUrl: "https://other-auth.test/login" },
+  ])(
+    "requires a fresh login after another tab switches to %o",
+    async (change) => {
+      const { storage } = storageModule;
+      const first = {
+        apiUrl: "https://api.test/",
+        authType: "login",
+        loginUrl: "https://auth.test/login",
+      };
+      const second = { ...first, ...change };
+      storage.saveTransientServiceProviderSelection({
+        id: "configured",
+        options: first,
+      });
+      storage.saveServiceProviderSelection({
+        id: "configured",
+        options: { ...first, username: "first", password: "first-secret" },
+      });
+
+      const otherTab = await signInOtherTab(second);
+
+      // The first tab reloads with the new deployment and its old sessionStorage.
+      storage.clearTransientServiceProviderSelection();
+      storage.saveTransientServiceProviderSelection({
+        id: "configured",
+        options: second,
+      });
+      expect(storage.hasServiceProviderSelection()).toBe(false);
+      expect(storage.getServiceProviderOptions("configured")).toEqual(second);
+      expect(otherTab.hasServiceProviderSelection()).toBe(true);
+      expect(otherTab.getServiceProviderOptions("configured").username).toBe(
+        "second",
+      );
+    },
+  );
+
+  it("does not restore a token after removing a custom token header", () => {
+    const { storage } = storageModule;
+    const options = { apiUrl: "https://api.test/", authType: "token" };
+    storage.saveServiceProviderSelection({
+      id: "configured",
+      options: {
+        ...options,
+        useBearer: false,
+        accessTokenHeader: "X-Test",
+        accessToken: "test-token",
+      },
+    });
+    storage.saveTransientServiceProviderSelection({
+      id: "configured",
+      options,
+    });
+    expect(storage.hasServiceProviderSelection()).toBe(false);
+    expect(storage.getServiceProviderOptions("configured")).toEqual(options);
+  });
+
+  it("ignores configured credentials saved without a connection", () => {
+    const { storage } = storageModule;
+    const options = { apiUrl: "https://api.test/", authType: "token" };
+    storage.saveTransientServiceProviderSelection({
+      id: "configured",
+      options,
+    });
+    storage.serviceProviderSelection.set({
+      id: "configured",
+      options,
+      hasSecrets: true,
+    });
+    sessionStorage.setItem(
+      "eozilla.serviceProviderSecrets",
+      JSON.stringify({ id: "configured", options: { accessToken: "legacy" } }),
+    );
+    expect(storage.hasServiceProviderSelection()).toBe(false);
+    expect(storage.getServiceProviderOptions("configured")).toEqual(options);
+  });
+
   it("retains login inputs for the same configured connection after reload", () => {
     const { storage } = storageModule;
     const options = {
@@ -208,6 +317,7 @@ describe("storage", () => {
       id: "configured",
       options,
     });
+    expect(storage.hasServiceProviderSelection()).toBe(true);
     expect(storage.getServiceProviderOptions("configured")).toEqual({
       ...options,
       username: "user",
@@ -220,6 +330,7 @@ describe("storage", () => {
         loginUrl: "https://other.test/login",
       },
     });
+    expect(storage.hasServiceProviderSelection()).toBe(false);
     expect(storage.getServiceProviderOptions("configured")).toEqual({
       ...options,
       loginUrl: "https://other.test/login",
