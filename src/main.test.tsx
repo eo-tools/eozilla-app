@@ -9,7 +9,10 @@ vi.mock("@/components/common/CodeHighlightProvider", () => ({
   CodeHighlightProvider: () => null,
 }));
 vi.mock("remotestate", () => ({ RemoteStateProvider: () => () => null }));
-vi.mock("@/service/swr", () => ({ invalidateSWRKeys: vi.fn() }));
+vi.mock("@/service/swr", () => ({
+  invalidateSWRKeys: vi.fn(),
+  clearSWRKeys: vi.fn(),
+}));
 
 describe.skipIf(typeof document !== "undefined")("app startup", () => {
   beforeEach(() => {
@@ -85,6 +88,122 @@ describe.skipIf(typeof document !== "undefined")("app startup", () => {
       "https://api.test/",
     );
     expect(document.title).toBe("Standalone");
+  });
+
+  it("disconnects a rejected configured retry and keeps the runtime endpoint", async () => {
+    const service = {
+      apiUrl: "https://api.test/",
+      authType: "login",
+      loginUrl: "https://auth.test/login",
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ service }))
+      .mockResolvedValueOnce(Response.json({ token: "first" }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ token: "second" }))
+      .mockResolvedValueOnce(Response.json({ title: "Test API" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await start();
+    const { signIn, openDialog } = await import("@/store/actions");
+    const { getAppState } = await import("@/store/store");
+    const { storage } = await import("@/state/storage");
+    const { getServiceProvider } = await import("@/service");
+    const provider = getServiceProvider("configured");
+    const loadService = () =>
+      provider.createService(storage.getServiceProviderOptions("configured"));
+    const login = (password: string) =>
+      signIn("configured", { ...service, username: "user", password });
+
+    await login("first");
+    await expect(loadService()).rejects.toThrow(/503/);
+    openDialog("service");
+    await expect(login("wrong")).rejects.toThrow(/401/);
+    expect(getAppState()).toMatchObject({
+      serviceProviderId: null,
+      dialogId: "service",
+    });
+    expect(storage.hasServiceProviderSelection()).toBe(false);
+    expect(storage.getServiceProviderOptions("configured")).toEqual(service);
+    await expect(loadService()).rejects.toThrow(/username/);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    await login("second");
+    expect(getAppState().serviceProviderId).toBe("configured");
+    await expect(loadService()).resolves.toMatchObject({
+      apiUrl: service.apiUrl,
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      service.apiUrl,
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: "Bearer second" }),
+      }),
+    );
+  });
+
+  it("exchanges the same credentials again after the API rejects a login token", async () => {
+    const service = {
+      apiUrl: "https://api.test/",
+      authType: "login",
+      loginUrl: "https://auth.test/login",
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ service }))
+      .mockResolvedValueOnce(Response.json({ token: "expired" }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ token: "fresh" }))
+      .mockResolvedValueOnce(Response.json({ title: "Test API" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await start();
+    const { signIn } = await import("@/store/actions");
+    const { getServiceProvider } = await import("@/service");
+    const provider = getServiceProvider("configured");
+    const options = { ...service, username: "user", password: "test" };
+
+    await signIn("configured", options);
+    await expect(provider.createService(options)).rejects.toThrow(/401/);
+    await signIn("configured", options);
+    await provider.createService(options);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://app.test/config.json",
+      service.loginUrl,
+      service.apiUrl,
+      service.loginUrl,
+      service.apiUrl,
+    ]);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      service.apiUrl,
+      expect.objectContaining({
+        headers: { Authorization: "Bearer fresh" },
+      }),
+    );
+  });
+
+  it("stays disconnected after signing out of an anonymous deployment", async () => {
+    const service = { apiUrl: "https://api.test/", authType: "none" };
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ service }))
+        .mockResolvedValueOnce(Response.json({ title: "Test API" })),
+    );
+    await start();
+    const { getAppState } = await import("@/store/store");
+    const { setService, signOut } = await import("@/store/actions");
+    const { getServiceProvider } = await import("@/service");
+    const { storage } = await import("@/state/storage");
+    expect(getAppState().serviceProviderId).toBe("configured");
+    setService(await getServiceProvider("configured").createService(service));
+    await signOut();
+    expect(getAppState()).toMatchObject({
+      serviceProviderId: null,
+      service: null,
+      dialogId: null,
+    });
+    expect(storage.getServiceProviderOptions("configured")).toEqual(service);
   });
 
   it.each([true, false])(

@@ -80,3 +80,9 @@ export function invalidateSWRKeys(options: SWRKeyOptions, clearCache = false) {
   const matches = (key: SWRKey) => matchSWRKey(key, options);
   return clearCache ? mutate(matches, undefined) : mutate(matches);
 }
+
+export function clearSWRKeys(options: SWRKeyOptions) {
+  return mutate((key: SWRKey) => matchSWRKey(key, options), undefined, {
+    revalidate: false,
+  });
+}

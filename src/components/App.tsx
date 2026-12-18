@@ -14,13 +14,13 @@ import {
 interface AppProps {
   compact?: boolean;
   branding?: AppBranding;
-  configuredService?: AppServiceConfig;
+  serviceConfig?: AppServiceConfig;
 }
 
 export default function App({
   compact = false,
   branding = DEFAULT_APP_BRANDING,
-  configuredService,
+  serviceConfig,
 }: AppProps) {
   return (
     <AppShell
@@ -32,12 +32,12 @@ export default function App({
     >
       {!compact && (
         <AppShell.Header px={styles.shell.px} pb={0}>
-          <Header branding={branding} configured={Boolean(configuredService)} />
+          <Header branding={branding} configured={Boolean(serviceConfig)} />
         </AppShell.Header>
       )}
 
       <AppShell.Main>
-        <Main configuredService={configuredService} />
+        <Main serviceConfig={serviceConfig} compact={compact} />
       </AppShell.Main>
 
       {!compact && (

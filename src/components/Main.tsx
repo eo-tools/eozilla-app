@@ -16,9 +16,11 @@ import PrivacyDialog from "@/components/dialogs/privacy/PrivacyDialog";
 import type { AppServiceConfig } from "@/config/bootstrap";
 
 export default function Main({
-  configuredService,
+  serviceConfig,
+  compact = false,
 }: {
-  configuredService?: AppServiceConfig;
+  serviceConfig?: AppServiceConfig;
+  compact?: boolean;
 }) {
   return (
     <RGroup
@@ -26,8 +28,11 @@ export default function Main({
       style={{ width: "100%", height: "100%" }}
       className="horizontal-group"
     >
-      {configuredService ? (
-        <ConfiguredLoginDialog config={configuredService} />
+      {serviceConfig ? (
+        <ConfiguredLoginDialog
+          serviceConfig={serviceConfig}
+          compact={compact}
+        />
       ) : (
         <ServiceDialog />
       )}

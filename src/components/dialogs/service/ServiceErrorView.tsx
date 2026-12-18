@@ -14,8 +14,8 @@ export function ServiceErrorView({
   onChooseAnother,
 }: ServiceErrorViewProps) {
   return (
-    <Stack h="100%" justify="space-between" gap="md">
-      <Stack gap="xs">
+    <Stack h="100%" gap="md">
+      <Stack flex={1} gap="xs" style={{ overflow: "auto" }}>
         <Text fw={600}>
           {providerTitle
             ? `Failed to sign in with ${providerTitle}`

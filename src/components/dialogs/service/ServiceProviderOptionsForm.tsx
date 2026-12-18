@@ -103,8 +103,8 @@ function ServiceProviderOptionsFormFields({
 
   return (
     <Box component="form" onSubmit={handleSubmit} h="100%">
-      <Stack h="100%" justify="space-between" gap="md">
-        <Stack gap="md">
+      <Stack h="100%" gap="md">
+        <Stack flex={1} gap="md" style={{ overflow: "auto" }}>
           <Text>
             {provider.meta.description ||
               `Configure ${provider.meta.title} before continuing.`}

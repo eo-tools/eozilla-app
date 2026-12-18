@@ -11,32 +11,35 @@ import {
 import { IconNetwork } from "@tabler/icons-react";
 
 import type { AppServiceConfig } from "@/config/bootstrap";
+import { isAuthenticationError, LoginError } from "@/service/errors";
 import { closeDialog, signIn } from "@/store/actions";
-import { useDialogOpened, useLoadService } from "@/store/hooks";
+import { useAppState, useDialogOpened, useLoadService } from "@/store/hooks";
 import { getErrorMessage, isPopup } from "@/utils/common";
 
 export function ConfiguredLoginDialog({
-  config,
+  serviceConfig,
+  compact = false,
 }: {
-  config: AppServiceConfig;
+  serviceConfig: AppServiceConfig;
+  compact?: boolean;
 }) {
   const opened = useDialogOpened("service");
-  const { service, error, isLoading, mutate } = useLoadService();
+  const rejection = useAppState((state) => state.dialogData);
+  const { service, error, isLoading } = useLoadService();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string>();
+  const [submitError, setSubmitError] = useState<unknown>();
   const connected = Boolean(service && !error);
-  const credentials =
-    config.authType === "login" || config.authType === "basic";
-  const secret = config.authType === "token" || config.authType === "api-key";
-  const action = config.authType === "none" ? "Connect" : "Log in";
-  const loginError =
-    submitError ?? (error ? getErrorMessage(error) : undefined);
-  // Sen4CAP can return 405 when it rejects credentials.
+  const { authType } = serviceConfig;
+  const credentials = authType === "login" || authType === "basic";
+  const secret = authType === "token" || authType === "api-key";
+  const action = authType === "none" ? "Connect" : "Log in";
+  const loginError = submitError ?? error ?? (opened ? rejection : undefined);
   const message =
-    loginError === "Login request failed (401)." ||
-    loginError === "Login request failed (405)."
+    loginError instanceof LoginError && isAuthenticationError(loginError)
       ? "Invalid username or password"
-      : loginError;
+      : loginError
+        ? getErrorMessage(loginError)
+        : undefined;
 
   useEffect(() => {
     if (opened && connected) closeDialog();
@@ -52,10 +55,9 @@ export function ConfiguredLoginDialog({
     setSubmitError(undefined);
     const inputs = Object.fromEntries(new FormData(event.currentTarget));
     try {
-      await signIn("configured", { ...inputs, ...config });
-      if (error) await mutate();
+      await signIn("configured", { ...inputs, ...serviceConfig });
     } catch (err) {
-      setSubmitError(getErrorMessage(err));
+      setSubmitError(err);
     } finally {
       setIsSubmitting(false);
     }
@@ -73,6 +75,9 @@ export function ConfiguredLoginDialog({
       }
       opened={opened && !connected}
       centered
+      withCloseButton={!compact}
+      closeOnEscape={!compact}
+      closeOnClickOutside={!compact}
       onClose={() => {
         setSubmitError(undefined);
         closeDialog();
@@ -98,8 +103,8 @@ export function ConfiguredLoginDialog({
           )}
           {secret && (
             <PasswordInput
-              label={config.authType === "token" ? "Access token" : "API key"}
-              name={config.authType === "token" ? "accessToken" : "apiKey"}
+              label={authType === "token" ? "Access token" : "API key"}
+              name={authType === "token" ? "accessToken" : "apiKey"}
               autoComplete="off"
               required
             />

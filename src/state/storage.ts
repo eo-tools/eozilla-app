@@ -1,3 +1,5 @@
+import { shallow } from "zustand/vanilla/shallow";
+
 import type { ServiceOptions, ServiceOptionsInput } from "@/service";
 import type { Service } from "@/service";
 import {
@@ -43,6 +45,7 @@ export interface ServiceProviderSelection {
 
 interface ServiceProviderSecrets {
   id: string;
+  connection?: ServiceOptionsInput<ServiceOptions>;
   options: ServiceOptionsInput<ServiceOptions>;
 }
 
@@ -51,10 +54,7 @@ function matchesConnection(
   configured: ServiceProviderSelection,
 ): saved is ServiceProviderSelection {
   return (
-    saved?.id === configured.id &&
-    Object.entries(configured.options).every(
-      ([name, value]) => saved.options[name] === value,
-    )
+    saved?.id === configured.id && shallow(saved.options, configured.options)
   );
 }
 
@@ -84,6 +84,18 @@ const transientServiceProviderSelection =
 // does not overwrite the user's saved provider. Cuiman stores only its proxy
 // URL and `authType: "none"`; upstream credentials stay in Python.
 
+function getMatchingSecrets(selection: ServiceProviderSelection) {
+  const secrets = serviceProviderSecrets.get();
+  if (secrets?.id !== selection.id) return;
+  if (
+    selection.id === "configured" &&
+    !shallow(secrets.connection, selection.options)
+  ) {
+    return;
+  }
+  return secrets.options;
+}
+
 export const storage = {
   serviceProviderSelection,
   getActiveServiceProviderSelection(): ServiceProviderSelection | null {
@@ -98,21 +110,22 @@ export const storage = {
     transientServiceProviderSelection.delete();
   },
   saveServiceProviderSelection(selection: ServiceProviderSelection) {
-    const [options, secrets] = splitSecretOptions(selection.options);
+    const [options, secrets] = splitSecretOptions(selection);
     serviceProviderSelection.set({
       id: selection.id,
       options,
       hasSecrets: Object.keys(secrets).length > 0,
     });
-    // Once the user signs in, the active deployment selection must use the
-    // submitted options and the existing session-only credential store.
-    if (transientServiceProviderSelection.get()?.id === selection.id) {
-      transientServiceProviderSelection.set({ id: selection.id, options });
-    } else {
+    // Keep deployment settings separate from submitted fields such as username.
+    if (transientServiceProviderSelection.get()?.id !== selection.id) {
       transientServiceProviderSelection.delete();
     }
     if (Object.keys(secrets).length > 0) {
-      serviceProviderSecrets.set({ id: selection.id, options: secrets });
+      serviceProviderSecrets.set({
+        id: selection.id,
+        connection: selection.id === "configured" ? options : undefined,
+        options: secrets,
+      });
     } else {
       serviceProviderSecrets.delete();
     }
@@ -121,22 +134,19 @@ export const storage = {
     const transientSelection = transientServiceProviderSelection.get();
     if (transientSelection?.id === id) {
       const selection = serviceProviderSelection.get();
-      const secrets = serviceProviderSecrets.get();
       const sameConnection = matchesConnection(selection, transientSelection);
       return {
-        ...(sameConnection ? selection.options : {}),
         ...transientSelection.options,
-        ...(sameConnection && secrets?.id === id ? secrets.options : {}),
+        ...(sameConnection && getMatchingSecrets(selection)),
       };
     }
     const selection = serviceProviderSelection.get();
     if (!selection || selection.id !== id) {
       return {};
     }
-    const secrets = serviceProviderSecrets.get();
     return {
       ...selection.options,
-      ...(secrets?.id === id ? secrets.options : {}),
+      ...getMatchingSecrets(selection),
     };
   },
   hasServiceProviderSelection(): boolean {
@@ -155,14 +165,21 @@ export const storage = {
     ) {
       return false;
     }
-    return (
-      !selection.hasSecrets || serviceProviderSecrets.get()?.id === selection.id
-    );
+    return !selection.hasSecrets || Boolean(getMatchingSecrets(selection));
+  },
+  clearConfiguredCredentials() {
+    const selection = this.getActiveServiceProviderSelection();
+    if (selection?.id === "configured" && getMatchingSecrets(selection)) {
+      serviceProviderSecrets.delete();
+    }
+  },
+  deleteSavedServiceProviderSelection() {
+    serviceProviderSelection.delete();
+    serviceProviderSecrets.delete();
   },
   deleteServiceProviderSelection() {
     transientServiceProviderSelection.delete();
-    serviceProviderSelection.delete();
-    serviceProviderSecrets.delete();
+    this.deleteSavedServiceProviderSelection();
   },
   getJobRequests(service: Pick<Service, "storageId">) {
     return loadJobRequestsFromLocalStorage(localStorage, service);
@@ -176,13 +193,20 @@ export const storage = {
   },
 };
 
-function splitSecretOptions(
-  options: ServiceOptionsInput<ServiceOptions>,
-): [ServiceOptionsInput<ServiceOptions>, ServiceOptionsInput<ServiceOptions>] {
+function splitSecretOptions({
+  id,
+  options,
+}: ServiceProviderSelection): [
+  ServiceOptionsInput<ServiceOptions>,
+  ServiceOptionsInput<ServiceOptions>,
+] {
   const publicOptions: ServiceOptionsInput<ServiceOptions> = {};
   const secrets: ServiceOptionsInput<ServiceOptions> = {};
   Object.entries(options).forEach(([name, value]) => {
-    (secretOptionNames.has(name) ? secrets : publicOptions)[name] = value;
+    const sessionOnly =
+      secretOptionNames.has(name) ||
+      (id === "configured" && name === "username");
+    (sessionOnly ? secrets : publicOptions)[name] = value;
   });
   return [publicOptions, secrets];
 }

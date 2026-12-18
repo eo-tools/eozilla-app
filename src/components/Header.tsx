@@ -79,18 +79,8 @@ export default function Header({
             {branding.iconPosition === "after" && icon}
           </Group>
         </Flex>
-        {configured ? (
-          <ActionIcon
-            {...styles.actionIcon.md}
-            aria-label={sessionActionLabel}
-            title={sessionActionLabel}
-            loading={serviceState.isLoading || isLoggingOut}
-            onClick={handleSessionAction}
-          >
-            <SessionIcon {...styles.icon.md} />
-          </ActionIcon>
-        ) : (
-          <Group>
+        <Group>
+          {!configured && (
             <ResourceView {...serviceState} nullText="No service selected.">
               {(service) =>
                 service ? (
@@ -104,7 +94,19 @@ export default function Header({
                 )
               }
             </ResourceView>
-            <ActionIcon.Group>
+          )}
+          <ActionIcon.Group>
+            {configured ? (
+              <ActionIcon
+                {...styles.actionIcon.md}
+                aria-label={sessionActionLabel}
+                title={sessionActionLabel}
+                loading={serviceState.isLoading || isLoggingOut}
+                onClick={handleSessionAction}
+              >
+                <SessionIcon {...styles.icon.md} />
+              </ActionIcon>
+            ) : (
               <ActionIcon
                 {...styles.actionIcon.md}
                 onClick={() => openDialog("service")}
@@ -113,17 +115,18 @@ export default function Header({
               >
                 <IconNetwork {...styles.icon.md} />
               </ActionIcon>
-              <ActionIcon
-                {...styles.actionIcon.md}
-                onClick={() => toggleColorScheme()}
-                disabled={serviceState.isLoading}
-                loading={serviceState.isLoading}
-              >
-                <IconColorScheme {...styles.icon.md} />
-              </ActionIcon>
-            </ActionIcon.Group>
-          </Group>
-        )}
+            )}
+            <ActionIcon
+              {...styles.actionIcon.md}
+              aria-label="Toggle color scheme"
+              onClick={() => toggleColorScheme()}
+              disabled={serviceState.isLoading}
+              loading={serviceState.isLoading}
+            >
+              <IconColorScheme {...styles.icon.md} />
+            </ActionIcon>
+          </ActionIcon.Group>
+        </Group>
       </Flex>
     </>
   );
