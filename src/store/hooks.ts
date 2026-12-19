@@ -17,10 +17,10 @@ import type { AppState, DialogId } from "@/state/types";
 
 import {
   activateJob,
-  activateProcess,
   openDialog,
   rejectConfiguredLogin,
   setService,
+  updateProcessSelection,
 } from "@/store/actions";
 import { storage } from "@/state/storage";
 import { useRemoteStateClient, useRemoteStateValue } from "remotestate";
@@ -214,8 +214,8 @@ export function useProcessList() {
   );
   const processList = processesState.data;
   useEffect(() => {
-    if (processList?.processes?.length) {
-      activateProcess(processList.processes[0].id);
+    if (processList?.processes) {
+      updateProcessSelection(processList.processes);
     }
   }, [processList]);
   return { ...processesState, processList, service };
