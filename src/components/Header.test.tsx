@@ -8,7 +8,7 @@ import { DEFAULT_APP_BRANDING } from "@/config/bootstrap";
 vi.mock("@/store/hooks", () => ({
   useLoadService: () => ({ isLoading: false }),
 }));
-vi.mock("@/store/actions", () => ({ openDialog: vi.fn() }));
+vi.mock("@/store/actions", () => ({ openDialog: vi.fn(), signOut: vi.fn() }));
 
 describe.skipIf(typeof document === "undefined")("Header branding", () => {
   let container: HTMLDivElement;
@@ -23,6 +23,25 @@ describe.skipIf(typeof document === "undefined")("Header branding", () => {
     await act(async () => root.unmount());
     container.remove();
     vi.unstubAllGlobals();
+  });
+
+  it("keeps the color scheme toggle next to configured login", async () => {
+    await act(async () =>
+      root.render(
+        <MantineProvider>
+          <Header configured />
+        </MantineProvider>,
+      ),
+    );
+    expect(container.querySelector('[aria-label="Log in"]')).not.toBeNull();
+    const toggle = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Toggle color scheme"]',
+    )!;
+    const { documentElement } = document;
+    const previous = documentElement.dataset.mantineColorScheme;
+    await act(async () => toggle.click());
+    expect(documentElement.dataset.mantineColorScheme).not.toBe(previous);
+    await act(async () => toggle.click());
   });
 
   it("renders built-in title and emoji", async () => {
