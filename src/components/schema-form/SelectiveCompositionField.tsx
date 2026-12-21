@@ -25,7 +25,7 @@ export function SelectiveCompositionField({
   if (state.options !== options) {
     setState(createState());
   } else if (!Object.is(state.value, ctx.value)) {
-    // Cuiman can send the edited value back as a new JSON object.
+    // Keep the selected tab if the returned value has the same content.
     const isLocalEdit =
       JSON.stringify(state.drafts[state.activeIndex]) ===
       JSON.stringify(ctx.value);
