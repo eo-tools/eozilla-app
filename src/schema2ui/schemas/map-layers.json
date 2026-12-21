@@ -13,12 +13,14 @@
             "title": "Sample areas",
             "type": "geojson",
             "url": "/src/schema2ui/data/map-areas.json",
-            "selectable": true
+            "selectable": true,
+            "attribution": "Eozilla sample areas"
           },
           {
             "title": "Monitoring stations",
             "type": "geojson",
-            "url": "/src/schema2ui/data/map-stations.json"
+            "url": "/src/schema2ui/data/map-stations.json",
+            "attribution": "Eozilla sample stations"
           }
         ]
       }
@@ -36,12 +38,14 @@
             "title": "Sample areas",
             "type": "geojson",
             "url": "/src/schema2ui/data/map-areas.json",
-            "selectable": true
+            "selectable": true,
+            "attribution": "Eozilla sample areas"
           },
           {
             "title": "Monitoring stations",
             "type": "geojson",
-            "url": "/src/schema2ui/data/map-stations.json"
+            "url": "/src/schema2ui/data/map-stations.json",
+            "attribution": "Eozilla sample stations"
           }
         ]
       }

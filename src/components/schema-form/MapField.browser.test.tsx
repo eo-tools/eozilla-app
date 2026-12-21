@@ -66,6 +66,8 @@ describe.skipIf(typeof document === "undefined")("MapField", () => {
   it.each(["wkt", "bbox"] as const)(
     "picks a multipolygon for %s and keeps the editor usable when a layer fails",
     async (valueType) => {
+      const areasAttribution = "© Areas & <b>Survey</b>";
+      const referenceAttribution = "© Reference data";
       const field = getFieldFromSchema("area", {
         ...mapSchemas[valueType],
         "x-ui-map": {
@@ -75,9 +77,20 @@ describe.skipIf(typeof document === "undefined")("MapField", () => {
               type: "geojson",
               url: "/areas",
               selectable: true,
+              attribution: areasAttribution,
             },
-            { title: "Reference", type: "geojson", url: "/reference" },
-            { title: "Unavailable", type: "geojson", url: "/unavailable" },
+            {
+              title: "Reference",
+              type: "geojson",
+              url: "/reference",
+              attribution: referenceAttribution,
+            },
+            {
+              title: "Unavailable",
+              type: "geojson",
+              url: "/unavailable",
+              attribution: "© Unavailable data",
+            },
             { title: "Invalid GeoJSON", type: "geojson", url: "/invalid" },
           ],
         },
@@ -121,6 +134,14 @@ describe.skipIf(typeof document === "undefined")("MapField", () => {
       expect(container.textContent).toContain(
         "Could not load map layer “Invalid GeoJSON”.",
       );
+      await expect
+        .poll(() =>
+          Array.from(
+            container.querySelectorAll(".ol-attribution li"),
+            (item) => item.textContent,
+          ),
+        )
+        .toEqual([areasAttribution, referenceAttribution]);
 
       await act(async () => clickControl(container, "Pick feature"));
       const interactions = map.getInteractions().getArray();

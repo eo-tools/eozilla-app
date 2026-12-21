@@ -39,6 +39,7 @@ export interface MapLayerConfig {
   type: "geojson";
   url: string;
   selectable?: boolean;
+  attribution?: string;
 }
 
 /** Options for a map editor configured by an input schema. */

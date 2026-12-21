@@ -48,6 +48,12 @@ export function useMapLayers(
         .then((features) => {
           if (!controller.signal.aborted) {
             source.addFeatures(features);
+            if (config.attribution) {
+              // OpenLayers renders source attributions as HTML.
+              const label = document.createElement("span");
+              label.textContent = config.attribution;
+              source.setAttributions(label.innerHTML);
+            }
           }
         })
         .catch(() => {
@@ -108,6 +114,10 @@ function readMapLayerConfiguration(configuration: unknown) {
       type: config.type,
       url,
       selectable: config.selectable === true,
+      attribution:
+        typeof config.attribution === "string"
+          ? config.attribution.trim()
+          : undefined,
     });
   });
   return { layers, configurationWarnings };
