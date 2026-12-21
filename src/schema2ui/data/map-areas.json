@@ -1,0 +1,48 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Area with two parts" },
+      "geometry": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [-12, -6],
+              [12, -6],
+              [12, 6],
+              [-12, 6],
+              [-12, -6]
+            ]
+          ],
+          [
+            [
+              [24, 0],
+              [28, 0],
+              [28, 6],
+              [24, 6],
+              [24, 0]
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Area with one part" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-45, -4],
+            [-28, -4],
+            [-28, 8],
+            [-45, 8],
+            [-45, -4]
+          ]
+        ]
+      }
+    }
+  ]
+}

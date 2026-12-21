@@ -33,8 +33,23 @@ export interface FieldGroup {
 export type FieldLayout = "row" | "column" | FieldGroup;
 export type UiConditionExpression = boolean | string;
 
+/** A GeoJSON overlay configured by a map input schema. */
+export interface MapLayerConfig {
+  title: string;
+  type: "geojson";
+  url: string;
+  selectable?: boolean;
+  attribution?: string;
+}
+
+/** Options for a map editor configured by an input schema. */
+export interface MapConfig {
+  layers?: MapLayerConfig[];
+}
+
 export interface XUi {
   widget?: string;
+  map?: MapConfig;
   layout?: FieldLayout;
   order?: number;
   advanced?: boolean;
@@ -151,6 +166,10 @@ export function getFieldFromSchema(name: string, schema: JsonSchema): Field {
       xUi[key.substring(2)] = schemaObject[key];
     }
   });
+
+  if (isObject(xUi.map)) {
+    xUi.widget = "map";
+  }
 
   const dynamicExpressions = compileUiExpressions(xUi);
   const fieldBase = { name, schema, ...xUi };
