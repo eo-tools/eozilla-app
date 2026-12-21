@@ -1,9 +1,16 @@
 ## Changes in version 0.3.1 (in development)
 
+### Enhancements
+
+- Standalone apps with a configured service use a dedicated login dialog. (#118)
+
 ### Fixes
 
 - Process forms show inline errors as you edit each field. Run also reveals
   errors in untouched fields. (#120)
+- Process input tabs remain selectable when `oneOf` or `anyOf` options share
+  a type or default value, including text, date, and date-time options.
+  (#117, [eozilla #266](https://github.com/eo-tools/eozilla/issues/266))
 - Deselected process outputs are now omitted from Cuiman-launched execution
   requests instead of being sent as `null`, avoiding HTTP 422 responses.
   (#115, [eozilla #264](https://github.com/eo-tools/eozilla/issues/264))
@@ -17,6 +24,8 @@
   array-valued inputs when submitting process requests. (#110)
 - Process inputs with `minOccurs > 1` are now marked as required, so requests
   that omit mandatory repeated inputs are rejected locally. (#111)
+- Process inputs declared as four-number arrays with `format: bbox` now use
+  the bounding-box map editor when no widget is specified. (#114)
 
 ### Other Changes
 

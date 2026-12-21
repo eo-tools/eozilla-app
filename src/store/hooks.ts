@@ -11,6 +11,7 @@ import {
   type Output,
 } from "@/service";
 import { swrKeys } from "@/service/swr";
+import { isAuthenticationError } from "@/service/errors";
 import { getAppState, getAppStore } from "@/store/store";
 import type { AppState, DialogId } from "@/state/types";
 
@@ -18,6 +19,7 @@ import {
   activateJob,
   activateProcess,
   openDialog,
+  rejectConfiguredLogin,
   setService,
 } from "@/store/actions";
 import { storage } from "@/state/storage";
@@ -62,6 +64,9 @@ export function useLoadService() {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
       revalidateIfStale: false,
+      ...(serviceProviderId === "configured" && {
+        shouldRetryOnError: (error: unknown) => !isAuthenticationError(error),
+      }),
     },
   );
 
@@ -75,7 +80,12 @@ export function useLoadService() {
   }, [prevService, nextService]);
 
   useEffect(() => {
-    if (serviceState.error && serviceProviderId) {
+    if (
+      serviceProviderId === "configured" &&
+      isAuthenticationError(serviceState.error)
+    ) {
+      rejectConfiguredLogin(serviceState.error);
+    } else if (serviceState.error && serviceProviderId) {
       openDialog("service");
     }
   }, [serviceProviderId, serviceState.error]);

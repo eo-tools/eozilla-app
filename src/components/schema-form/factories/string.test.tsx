@@ -12,11 +12,15 @@ type MapFieldElement = ReactElement<ComponentProps<typeof MapField>>;
 type TextInputElement = ReactElement<ComponentProps<typeof TextInput>>;
 
 describe("stringFieldFactory", () => {
-  it("scores string map fields", () => {
+  it.each([
+    { "x-ui-widget": "map" },
+    { "x-ui-map": {} },
+    { "x-ui-widget": "textarea", "x-ui-map": {} },
+  ])("scores string map fields with %j", (hints) => {
     const field = getFieldFromSchema("geometry", {
       type: "string",
-      "x-ui-widget": "map",
-    } as JsonSchema);
+      ...hints,
+    });
 
     expect(stringFieldFactory.getScore(field)).toBe(20);
   });

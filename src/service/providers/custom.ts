@@ -7,6 +7,7 @@ import type {
   UserIdentity,
 } from "@/service";
 import { loadServiceRootMetadata } from "@/service/services/url";
+import { isAuthenticationError, LoginError } from "@/service/errors";
 import { OAuth2Auth } from "./oauth2";
 
 export interface CustomServiceProviderConfig {
@@ -72,10 +73,12 @@ export class CustomServiceProvider implements ServiceProvider<UrlServiceOptions>
       (URL_SERVICE_OPTIONS_SCHEMA.apiUrl.default as string) ??
       "http://localhost:8008";
     let authHeaders: ApiHeadersProvider = createTokenAuthHeaders(options);
+    let loginToken: string | undefined;
     if (options.authType === "login") {
+      loginToken = await this.getLoginAccessToken(options);
       authHeaders = createAccessTokenHeaders({
         ...options,
-        accessToken: await this.getLoginAccessToken(options),
+        accessToken: loginToken,
       });
     }
     const oauth2Options = getAuthorizationCodeOptions(options);
@@ -85,7 +88,18 @@ export class CustomServiceProvider implements ServiceProvider<UrlServiceOptions>
       user = auth.user;
       authHeaders = auth.getHeaders;
     }
-    const meta = await loadServiceRootMetadata(apiUrl, authHeaders);
+    const meta = await loadServiceRootMetadata(apiUrl, authHeaders).catch(
+      (error) => {
+        if (
+          loginToken &&
+          this.loginSession?.accessToken === loginToken &&
+          isAuthenticationError(error)
+        ) {
+          this.loginSession = null;
+        }
+        throw error;
+      },
+    );
     return new UrlService(this.id, apiUrl, user, meta, authHeaders);
   }
 
@@ -110,7 +124,7 @@ export class CustomServiceProvider implements ServiceProvider<UrlServiceOptions>
       body: new URLSearchParams({ username, password }),
     });
     if (!response.ok) {
-      throw new Error(`Login request failed (${response.status}).`);
+      throw new LoginError(response.status);
     }
     const accessToken = parseLoginAccessToken(await response.text());
     this.loginSession = { key, accessToken };

@@ -17,8 +17,8 @@ export function ServiceSignedInView({
   onSignOut,
 }: ServiceSignedInViewProps) {
   return (
-    <Stack h="100%" w="100%" justify="space-between" gap="md">
-      <Stack gap="md">
+    <Stack h="100%" w="100%" gap="md">
+      <Stack flex={1} gap="md" style={{ overflow: "auto" }}>
         <Paper withBorder radius="md" p="md">
           <Stack gap="xs">
             <Text size="sm" fw={700} tt="uppercase" c="dimmed">
