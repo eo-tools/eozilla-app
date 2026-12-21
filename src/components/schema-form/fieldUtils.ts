@@ -11,12 +11,14 @@ import {
   isNumericSchema,
   isObjectSchema,
   isStringSchema,
+  SchemaValidationError,
+  validateJsonValue,
   type JsonObject,
   type JsonValue,
 } from "@/utils/json";
 import { isObject } from "@/utils/common";
 
-import type { FieldValue } from "./types";
+import type { FieldRenderContext, FieldValue } from "./types";
 
 export function isPrimitiveField(field: Field): field is PrimitiveField {
   return (
@@ -40,6 +42,30 @@ export function getFieldLabel(field: Field): string {
 
 export function getFieldDescription(field: Field): string | undefined {
   return field.schema.description;
+}
+
+export function getFieldError(
+  ctx: FieldRenderContext,
+  value: JsonValue,
+  schema = ctx.field.schema,
+) {
+  if (ctx.showInlineErrors === false) return;
+  if (isStringSchema(schema) && typeof value === "string") {
+    const { minLength, maxLength } = schema;
+    if (minLength !== undefined && value.length < minLength) {
+      return `Must be at least ${minLength} characters.`;
+    }
+    if (maxLength !== undefined && value.length > maxLength) {
+      return `Must be at most ${maxLength} characters.`;
+    }
+    return;
+  }
+  try {
+    validateJsonValue(getFieldLabel(ctx.field), value, schema);
+  } catch (error) {
+    if (!(error instanceof SchemaValidationError)) throw error;
+    return error.message;
+  }
 }
 
 export function getFieldValue(field: Field, value: FieldValue): JsonValue {

@@ -45,19 +45,20 @@ export default function ProcessPanel() {
   const processEditorMode = useProcessEditorMode();
   const [openedSubPanels, setOpenedSubPanels] = useState(["inputs", "outputs"]);
   const [showAdvancedInputs, setShowAdvancedInputs] = useState(false);
-  const [inlineValidation, setInlineValidation] = useState({
+  const initialValidation = (formKey: number) => ({
     processId,
     service,
+    formKey,
     showErrors: false,
   });
-  const setShowInlineErrors = (showErrors: boolean) => {
-    setInlineValidation({ processId, service, showErrors });
-  };
+  const [inlineValidation, setInlineValidation] = useState(() =>
+    initialValidation(0),
+  );
   if (
     inlineValidation.processId !== processId ||
     inlineValidation.service !== service
   ) {
-    setShowInlineErrors(false);
+    setInlineValidation(initialValidation(inlineValidation.formKey + 1));
   }
   const inputsField = useMemo(
     () =>
@@ -99,7 +100,7 @@ export default function ProcessPanel() {
       return;
     }
 
-    setShowInlineErrors(true);
+    setInlineValidation({ ...inlineValidation, showErrors: true });
     try {
       validateJsonValue(
         inputsField.name,
@@ -133,7 +134,7 @@ export default function ProcessPanel() {
           setProcessRequest={(nextProcessId, request) => {
             setInlineValidation((current) =>
               current.processId === nextProcessId && current.service === service
-                ? { ...current, showErrors: false }
+                ? initialValidation(current.formKey + 1)
                 : current,
             );
             setProcessRequest(nextProcessId, request);
@@ -160,6 +161,7 @@ export default function ProcessPanel() {
                   setValues={setOpenedSubPanels}
                 >
                   <ProcessInputsSubPanel
+                    key={inlineValidation.formKey}
                     processDescription={processDescription}
                     processInputs={activeProcessInputs || {}}
                     setProcessInput={setProcessRequestInput}

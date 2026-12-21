@@ -7,6 +7,7 @@ import { type StringSchema } from "@/utils/json";
 import { MapField } from "../MapField";
 import {
   getFieldDescription,
+  getFieldError,
   getFieldLabel,
   getFieldValue,
 } from "../fieldUtils";
@@ -57,10 +58,7 @@ function renderStringField(ctx: FieldRenderContext) {
     return renderDateTimeField(ctx, value);
   }
 
-  const error =
-    ctx.showInlineErrors === false
-      ? undefined
-      : getMinLengthError(schema, value);
+  const error = getFieldError(ctx, value);
 
   if (schema.format === "password" || ctx.field.password) {
     return (
@@ -109,13 +107,6 @@ function renderStringField(ctx: FieldRenderContext) {
   );
 }
 
-function getMinLengthError(schema: StringSchema, value: string) {
-  if (typeof schema.minLength === "number" && value.length < schema.minLength) {
-    return `Must be at least ${schema.minLength} characters.`;
-  }
-  return undefined;
-}
-
 function renderDateField(ctx: FieldRenderContext, value: string) {
   return (
     <DatePickerInput
@@ -123,6 +114,7 @@ function renderDateField(ctx: FieldRenderContext, value: string) {
       description={getFieldDescription(ctx.field)}
       placeholder={ctx.field.placeholder}
       value={toDateValue(value)}
+      error={getFieldError(ctx, value)}
       valueFormat="YYYY-MM-DD"
       clearable={Boolean(ctx.field.schema.nullable)}
       disabled={ctx.disabled}
@@ -140,6 +132,7 @@ function renderTimeField(ctx: FieldRenderContext, value: string) {
       description={getFieldDescription(ctx.field)}
       placeholder={ctx.field.placeholder}
       value={toTimeValue(value)}
+      error={getFieldError(ctx, value)}
       withSeconds
       disabled={ctx.disabled}
       onChange={(event) => {
@@ -156,6 +149,7 @@ function renderDateTimeField(ctx: FieldRenderContext, value: string) {
       description={getFieldDescription(ctx.field)}
       placeholder={ctx.field.placeholder}
       value={toDateTimePickerValue(value)}
+      error={getFieldError(ctx, value)}
       valueFormat="YYYY-MM-DD HH:mm:ss"
       withSeconds
       clearable={Boolean(ctx.field.schema.nullable)}

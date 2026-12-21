@@ -5,6 +5,7 @@ import { type NumericSchema } from "@/utils/json";
 import { FieldShell } from "../FieldShell";
 import {
   getFieldDescription,
+  getFieldError,
   getFieldLabel,
   getFieldValue,
 } from "../fieldUtils";
@@ -53,6 +54,7 @@ export function renderNumericField(ctx: FieldRenderContext) {
       label={ctx.hideLabel ? undefined : getFieldLabel(ctx.field)}
       description={getFieldDescription(ctx.field)}
       value={value}
+      error={getFieldError(ctx, value)}
       min={getMinimum(ctx)}
       max={getMaximum(ctx)}
       step={getStep(ctx)}

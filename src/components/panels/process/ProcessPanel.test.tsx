@@ -12,7 +12,7 @@ import { TestingService } from "@/service/services/testing";
 describe.skipIf(typeof document === "undefined")(
   "ProcessPanel validation",
   () => {
-    it("shows inline errors from the first Run attempt and updates them on edit", async () => {
+    it("validates fields as they are edited and shows all errors on Run", async () => {
       const [
         { page },
         { createFallbackAppRemoteStateClient },
@@ -34,6 +34,22 @@ describe.skipIf(typeof document === "undefined")(
             title: "Message",
             minOccurs: 1,
             schema: { type: "string", minLength: 3 },
+          },
+          subject: {
+            title: "Subject",
+            minOccurs: 1,
+            schema: { type: "string", minLength: 5, maxLength: 8 },
+          },
+          count: {
+            title: "Count",
+            schema: { type: "integer", minimum: 1, default: 2 },
+          },
+          tags: {
+            schema: {
+              type: "array",
+              "x-ui-widget": "editor",
+              items: { type: "string", minLength: 2 },
+            },
           },
         },
         outputs: {},
@@ -63,22 +79,65 @@ describe.skipIf(typeof document === "undefined")(
         );
 
         const input = page.getByRole("textbox", { name: "Message" });
+        const subject = page.getByRole("textbox", { name: "Subject" });
         const run = page.getByRole("button", { name: "Execute process" });
         const error = page.getByText("Must be at least 3 characters.", {
           exact: true,
         });
+        const subjectError = page.getByText("Must be at least 5 characters.");
 
         await expect.element(input).toHaveValue("");
+        await act(async () => input.click());
         await expect.element(error).not.toBeInTheDocument();
-        await act(async () => input.fill("ab"));
+        await expect.element(subjectError).not.toBeInTheDocument();
+        await act(async () => input.fill("a"));
+        await expect.element(error).toBeVisible();
+        await expect.element(subjectError).not.toBeInTheDocument();
+        await act(async () => input.fill("abc"));
         await expect.element(error).not.toBeInTheDocument();
+        await act(async () => input.fill(""));
+        await expect.element(error).toBeVisible();
+        await expect.element(subjectError).not.toBeInTheDocument();
+
+        const count = page.getByLabelText("Count");
+        const countError = page.getByText("Count must be at least 1");
+        await act(async () => count.fill("0"));
+        await expect.element(countError).toBeVisible();
+        await expect.element(subjectError).not.toBeInTheDocument();
+        await act(async () => count.fill("1"));
+        await expect.element(countError).not.toBeInTheDocument();
+
+        const click = (name: string) =>
+          act(async () => page.getByRole("button", { name }).click());
+        const tags = page.getByRole("textbox", { name: "", exact: true });
+        await click("Add item");
+        await click("Add item");
+        await act(async () => tags.nth(0).fill("a"));
+        await click("Move item 1 down");
+        await expect.element(tags.nth(0)).not.toHaveAttribute("aria-invalid");
+        await expect
+          .element(tags.nth(1))
+          .toHaveAttribute("aria-invalid", "true");
+        await click("Remove item 2");
+        await expect.element(tags.nth(0)).not.toHaveAttribute("aria-invalid");
 
         await act(async () => run.click());
         await expect.element(error).toBeVisible();
+        await expect.element(subjectError).toBeVisible();
+        await expect
+          .element(tags.nth(0))
+          .toHaveAttribute("aria-invalid", "true");
         expect(executeProcess).not.toHaveBeenCalled();
 
         await act(async () => input.fill("abc"));
         await expect.element(error).not.toBeInTheDocument();
+        await expect.element(subjectError).toBeVisible();
+        const tooLong = page.getByText("Must be at most 8 characters.");
+        await act(async () => subject.fill("Hello world"));
+        await expect.element(tooLong).toBeVisible();
+        await act(async () => subject.fill("Hello"));
+        await expect.element(tooLong).not.toBeInTheDocument();
+        await expect.element(subjectError).not.toBeInTheDocument();
         await act(async () => input.fill(""));
         await expect.element(error).toBeVisible();
 
@@ -94,8 +153,13 @@ describe.skipIf(typeof document === "undefined")(
           page.getByRole("menuitem", { name: "Reset to defaults" }).click(),
         );
         await expect.element(error).not.toBeInTheDocument();
+        await expect.element(subjectError).not.toBeInTheDocument();
+        await act(async () => subject.fill("Hi"));
+        await expect.element(subjectError).toBeVisible();
+        await expect.element(error).not.toBeInTheDocument();
         await act(async () => run.click());
         await expect.element(error).toBeVisible();
+        await expect.element(subjectError).toBeVisible();
 
         await act(async () => setAppState({ processId: "second-process" }));
         await expect.element(input).toHaveValue("");
