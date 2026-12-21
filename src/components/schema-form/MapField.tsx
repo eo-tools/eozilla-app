@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Box, Stack, useComputedColorScheme } from "@mantine/core";
 import {
   IconPointer,
@@ -11,6 +11,8 @@ import Feature from "ol/Feature";
 import Map from "ol/Map";
 import type MapBrowserEvent from "ol/MapBrowserEvent";
 import View from "ol/View";
+import { equals } from "ol/array";
+import { clone, scaleFromCenter } from "ol/extent";
 import type Geometry from "ol/geom/Geometry";
 import { fromExtent } from "ol/geom/Polygon";
 import Draw, { createBox } from "ol/interaction/Draw";
@@ -77,18 +79,25 @@ export function MapField({
 }: MapFieldProps) {
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Map | null>(null);
+  const pendingMapValue = useRef<string | BBox | undefined>(undefined);
+  const syncedValue = useRef<
+    { valueType: MapValueType; value: MapFieldProps["value"] } | undefined
+  >(undefined);
   const vectorSource = useMemo(() => new VectorSource(), []);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [tool, setTool] = useState<MapTool>("rectangle");
   const colorScheme = useComputedColorScheme();
   const hasGeometry = hasMapValue(valueType, value);
+  const commitMapValue = useCallback(
+    (nextValue: string | BBox) => {
+      pendingMapValue.current = nextValue;
+      setErrorMessage(null);
+      onChange(nextValue);
+    },
+    [onChange],
+  );
   const handleDelete = () => {
-    setErrorMessage(null);
-    if (valueType === "bbox") {
-      onChange([0, 0, 0, 0]);
-      return;
-    }
-    onChange("");
+    commitMapValue(valueType === "bbox" ? [0, 0, 0, 0] : "");
   };
 
   useEffect(() => {
@@ -119,6 +128,8 @@ export function MapField({
     return () => {
       map.setTarget(undefined);
       mapRef.current = null;
+      syncedValue.current = undefined;
+      pendingMapValue.current = undefined;
     };
   }, [vectorSource]);
 
@@ -156,8 +167,7 @@ export function MapField({
           { layerFilter: (layer) => layer.get("selectable") === true },
         );
         if (nextValue !== undefined) {
-          setErrorMessage(null);
-          onChange(nextValue);
+          commitMapValue(nextValue);
         }
       };
       map.on("singleclick", handlePick);
@@ -172,14 +182,14 @@ export function MapField({
       if (!feature) {
         return;
       }
-      syncValueFromFeature(feature, valueType, onChange, setErrorMessage);
+      syncValueFromFeature(feature, valueType, commitMapValue);
     });
     map.addInteraction(modify);
 
     return () => {
       map.removeInteraction(modify);
     };
-  }, [disabled, onChange, picking, valueType, vectorSource]);
+  }, [commitMapValue, disabled, picking, valueType, vectorSource]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -189,7 +199,7 @@ export function MapField({
 
     const draw = createDrawInteraction(drawMode);
     draw.on("drawend", (event) => {
-      syncValueFromFeature(event.feature, valueType, onChange, setErrorMessage);
+      syncValueFromFeature(event.feature, valueType, commitMapValue);
     });
     map.addInteraction(draw);
 
@@ -199,16 +209,29 @@ export function MapField({
       cleanupHoverPointerHandlers();
       map.removeInteraction(draw);
     };
-  }, [disabled, drawMode, onChange, picking, valueType]);
+  }, [commitMapValue, disabled, drawMode, picking, valueType]);
 
   useEffect(() => {
-    const map = mapRef.current;
+    const previous = syncedValue.current;
+    const valueChanged =
+      previous?.valueType !== valueType ||
+      !equalMapValues(value, previous.value);
+    let viewToFit: View | undefined;
+    if (valueChanged) {
+      // The form sends map edits back as a controlled value, which may be a new array.
+      if (!equalMapValues(value, pendingMapValue.current)) {
+        viewToFit = mapRef.current?.getView();
+      }
+      syncedValue.current = { valueType, value };
+      pendingMapValue.current = undefined;
+    }
+
     if (valueType === "bbox") {
-      syncBBoxSourceFromValue(value, vectorSource, setErrorMessage, map);
+      syncBBoxSourceFromValue(value, vectorSource, setErrorMessage, viewToFit);
       return;
     }
 
-    syncSourceFromValue(value, vectorSource, setErrorMessage, map);
+    syncSourceFromValue(value, vectorSource, setErrorMessage, viewToFit);
   }, [valueType, value, vectorSource]);
 
   return (
@@ -314,7 +337,7 @@ function syncSourceFromValue(
   value: string | number[],
   source: VectorSource,
   setErrorMessage: (message: string | null) => void,
-  map: Map | null,
+  viewToFit: View | undefined,
 ) {
   source.clear();
 
@@ -336,7 +359,7 @@ function syncSourceFromValue(
     }
 
     source.addFeature(feature);
-    fitMapToFeature(map, feature);
+    fitViewToFeature(viewToFit, feature);
     setErrorMessage(null);
   } catch {
     setErrorMessage(
@@ -349,7 +372,7 @@ function syncBBoxSourceFromValue(
   value: string | number[],
   source: VectorSource,
   setErrorMessage: (message: string | null) => void,
-  map: Map | null,
+  viewToFit: View | undefined,
 ) {
   source.clear();
 
@@ -368,36 +391,43 @@ function syncBBoxSourceFromValue(
       geometry: fromExtent(transformExtent(value, "EPSG:4326", "EPSG:3857")),
     });
     source.addFeature(feature);
-    fitMapToFeature(map, feature);
+    fitViewToFeature(viewToFit, feature);
     setErrorMessage(null);
   } catch {
     setErrorMessage("Invalid bbox value [minLon, minLat, maxLon, maxLat].");
   }
 }
 
-function fitMapToFeature(map: Map | null, feature: Feature) {
+function fitViewToFeature(view: View | undefined, feature: Feature) {
   const geometry = feature.getGeometry();
-  if (!map || !geometry) {
+  if (!view || !geometry) {
     return;
   }
 
-  map.getView().fit(geometry.getExtent(), {
-    padding: [32, 32, 32, 32],
-    maxZoom: 14,
-  });
+  const extent = clone(geometry.getExtent());
+  scaleFromCenter(extent, 3);
+  view.fit(extent);
 }
 
 function syncValueFromFeature(
   feature: Feature,
   valueType: MapValueType,
   onChange: (value: string | BBox) => void,
-  setErrorMessage: (message: string | null) => void,
 ) {
   const value = getValueFromFeature(feature, valueType);
   if (value !== undefined) {
-    setErrorMessage(null);
     onChange(value);
   }
+}
+
+function equalMapValues(
+  value: MapFieldProps["value"],
+  other: MapFieldProps["value"] | undefined,
+) {
+  return (
+    value === other ||
+    (Array.isArray(value) && Array.isArray(other) && equals(value, other))
+  );
 }
 
 function getValueFromFeature(

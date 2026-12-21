@@ -2,15 +2,20 @@ import { MantineProvider } from "@mantine/core";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import Collection from "ol/Collection";
+import Feature from "ol/Feature";
 import Map from "ol/Map";
 import MapBrowserEvent from "ol/MapBrowserEvent";
-import Modify from "ol/interaction/Modify";
-import Draw from "ol/interaction/Draw";
+import View from "ol/View";
+import { getHeight, getWidth } from "ol/extent";
+import { fromExtent } from "ol/geom/Polygon";
+import Modify, { ModifyEvent } from "ol/interaction/Modify";
+import Draw, { DrawEvent } from "ol/interaction/Draw";
 import VectorLayer from "ol/layer/Vector";
-import { fromLonLat } from "ol/proj";
+import { fromLonLat, transformExtent } from "ol/proj";
 
 import { getFieldFromSchema } from "@/utils/field";
-import type { JsonValue } from "@/utils/json";
+import type { JsonSchema, JsonValue } from "@/utils/json";
 import sampleAreas from "@/schema2ui/data/map-areas.json";
 import { SchemaForm } from "./SchemaForm";
 
@@ -27,7 +32,19 @@ const reference = {
   ],
 };
 
-describe.skipIf(typeof document === "undefined")("MapField overlays", () => {
+const mapSchemas = {
+  wkt: { type: "string", format: "wkt" },
+  bbox: {
+    type: "array",
+    format: "bbox",
+    items: { type: "number" },
+    minItems: 4,
+    maxItems: 4,
+    "x-ui-widget": "editor",
+  },
+} satisfies Record<"wkt" | "bbox", JsonSchema>;
+
+describe.skipIf(typeof document === "undefined")("MapField", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -50,16 +67,7 @@ describe.skipIf(typeof document === "undefined")("MapField overlays", () => {
     "picks a multipolygon for %s and keeps the editor usable when a layer fails",
     async (valueType) => {
       const field = getFieldFromSchema("area", {
-        ...(valueType === "wkt"
-          ? { type: "string", format: "wkt" }
-          : {
-              type: "array",
-              format: "bbox",
-              items: { type: "number" },
-              minItems: 4,
-              maxItems: 4,
-              "x-ui-widget": "editor",
-            }),
+        ...mapSchemas[valueType],
         "x-ui-map": {
           layers: [
             {
@@ -126,7 +134,9 @@ describe.skipIf(typeof document === "undefined")("MapField overlays", () => {
       await act(async () => pickAt(map, [-36, 0]));
       expect(onChange).not.toHaveBeenCalled();
 
+      const fit = vi.spyOn(map.getView(), "fit");
       await act(async () => pickAt(map, [0, 0]));
+      expect(fit).not.toHaveBeenCalled();
       expect(onChange).toHaveBeenCalledTimes(1);
       const pickedValue = onChange.mock.calls[0][0];
       if (valueType === "wkt") {
@@ -162,6 +172,107 @@ describe.skipIf(typeof document === "undefined")("MapField overlays", () => {
       expect(
         interactions.some((interaction) => interaction instanceof Modify),
       ).toBe(true);
+    },
+  );
+
+  it.each(["wkt", "bbox"] as const)(
+    "fits three times the initial and external %s bounds and keeps the view during map edits",
+    async (valueType) => {
+      const field = getFieldFromSchema("area", {
+        ...mapSchemas[valueType],
+        "x-ui-map": {},
+      });
+      const initialValue =
+        valueType === "wkt"
+          ? "POLYGON((7 48,7.001 48,7.001 48.001,7 48.001,7 48))"
+          : [7, 48, 7.001, 48.001];
+      const onChange = vi.fn((value: JsonValue) => {
+        renderValue(Array.isArray(value) ? [...value] : value);
+      });
+      function renderValue(value: JsonValue) {
+        root.render(
+          <MantineProvider>
+            <SchemaForm field={field} value={value} onChange={onChange} />
+          </MantineProvider>,
+        );
+      }
+
+      const fit = vi.spyOn(View.prototype, "fit");
+      const addInteraction = vi.spyOn(Map.prototype, "addInteraction");
+      await act(async () => renderValue(initialValue));
+      expect(fit).toHaveBeenCalledTimes(1);
+
+      const map = addInteraction.mock.contexts[0] as Map;
+      map.getLayers().item(0).setVisible(false);
+      const [minX, minY, maxX, maxY] = transformExtent(
+        [7, 48, 7.001, 48.001],
+        "EPSG:4326",
+        "EPSG:3857",
+      );
+      const width = maxX - minX;
+      const height = maxY - minY;
+      const fittedExtent = [
+        minX - width,
+        minY - height,
+        maxX + width,
+        maxY + height,
+      ];
+      expect(fit).toHaveBeenLastCalledWith(fittedExtent);
+      const visibleExtent = map.getView().calculateExtent(map.getSize());
+      expect(
+        Math.min(
+          getWidth(visibleExtent) / width,
+          getHeight(visibleExtent) / height,
+        ),
+      ).toBeCloseTo(3);
+      const draw = map
+        .getInteractions()
+        .getArray()
+        .find((item) => item instanceof Draw)!;
+      const geometry = fromExtent(
+        transformExtent([9, 48, 10, 49], "EPSG:4326", "EPSG:3857"),
+      );
+      await act(async () => {
+        draw.dispatchEvent(new DrawEvent("drawend", new Feature(geometry)));
+      });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(fit).toHaveBeenCalledTimes(1);
+
+      const modify = map
+        .getInteractions()
+        .getArray()
+        .find((item) => item instanceof Modify)!;
+      const layer = map
+        .getLayers()
+        .getArray()
+        .find((item) => item instanceof VectorLayer)!;
+      const feature = layer.getSource()!.getFeatures()[0];
+      await act(async () => {
+        feature.getGeometry()!.translate(1000, 1000);
+        modify.dispatchEvent(
+          new ModifyEvent(
+            "modifyend",
+            new Collection([feature]),
+            new MapBrowserEvent(
+              "pointerup",
+              map,
+              new PointerEvent("pointerup"),
+            ),
+          ),
+        );
+      });
+      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(fit).toHaveBeenCalledTimes(1);
+
+      await act(async () => renderValue(initialValue));
+      expect(fit).toHaveBeenCalledTimes(2);
+      expect(fit).toHaveBeenLastCalledWith(fittedExtent);
+      await act(async () =>
+        renderValue(
+          Array.isArray(initialValue) ? [...initialValue] : initialValue,
+        ),
+      );
+      expect(fit).toHaveBeenCalledTimes(2);
     },
   );
 });
