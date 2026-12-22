@@ -1,6 +1,6 @@
 # Eozilla App
 
-[![CI](https://github.com/eo-tools/eozilla-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/eo-tools/eozilla-app/actions/workflows/ci.yml)
+[![CI](https://github.com/eozilla/eozilla-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/eozilla/eozilla-app/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white&style=flat-square)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white&style=flat-square)](https://vite.dev/)
@@ -13,7 +13,7 @@ services.
 It lets you connect to a _OGC API - Processes_ service, browse processes, inspect jobs,
 and review inputs, outputs, and results in a split-panel interface.
 
-**[Try the online demo](https://eo-tools.github.io/eozilla-app/)** — no installation
+**[Try the online demo](https://eozilla.github.io/eozilla-app/)** — no installation
 required. Select **Testing Server (in-memory)** to explore the interface with
 simulated processes and jobs, or connect to your own OGC API - Processes service.
 
@@ -78,10 +78,10 @@ eozilla/
 Create the workspace with:
 
 ```bash
-git clone https://github.com/eo-tools/eozilla.git
+git clone https://github.com/eozilla/eozilla.git
 cd eozilla
 pixi install
-git clone https://github.com/eo-tools/eozilla-app.git eozilla-app
+git clone https://github.com/eozilla/eozilla-app.git eozilla-app
 cd eozilla-app
 npm install
 ```
@@ -167,14 +167,14 @@ HTTP 404 for a missing file.
 For an app launched by Cuiman, set `ClientConfig.branding` in Python to customize
 the title, favicon, and header emoji or image without rebuilding. Images can be
 local files or browser URLs. See the
-[Cuiman customization guide](https://eo-tools.github.io/eozilla/cuiman/customization/#browser-branding-and-local-images)
+[Cuiman customization guide](https://eozilla.github.io/eozilla/cuiman/customization/#browser-branding-and-local-images)
 for examples. Cuiman supplies the service connection and authentication;
 standalone `service` settings do not apply.
 
 In Python, use `AppBranding(icon_position="before")` to put the header icon
 before the title; `"after"` is the default.
 
-See [Runtime Configuration](https://eo-tools.github.io/eozilla/eozilla-app/runtime-configuration/)
+See [Runtime Configuration](https://eozilla.github.io/eozilla/eozilla-app/runtime-configuration/)
 for the full example, public service fields, image paths, defaults, and startup
 errors. Branding/service-default `VITE_*` settings have moved from `.env` to
 `config.json`; version/build metadata remains build-time configuration.
