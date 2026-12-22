@@ -174,7 +174,7 @@ standalone `service` settings do not apply.
 In Python, use `AppBranding(icon_position="before")` to put the header icon
 before the title; `"after"` is the default.
 
-See [Runtime Configuration](https://eozilla.github.io/eozilla/eozilla-app/runtime-configuration/)
+See [Runtime Configuration](https://github.com/eozilla/eozilla/blob/main/docs/eozilla-app/runtime-configuration.md)
 for the full example, public service fields, image paths, defaults, and startup
 errors. Branding/service-default `VITE_*` settings have moved from `.env` to
 `config.json`; version/build metadata remains build-time configuration.
