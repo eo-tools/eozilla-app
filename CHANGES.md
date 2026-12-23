@@ -8,15 +8,15 @@
 
 - Process input tabs remain selectable when `oneOf` or `anyOf` options share
   a type or default value, including text, date, and date-time options.
-  (#117, [eozilla #266](https://github.com/eo-tools/eozilla/issues/266))
+  (#117, [eozilla #266](https://github.com/eozilla/eozilla/issues/266))
 - Deselected process outputs are now omitted from Cuiman-launched execution
   requests instead of being sent as `null`, avoiding HTTP 422 responses.
-  (#115, [eozilla #264](https://github.com/eo-tools/eozilla/issues/264))
+  (#115, [eozilla #264](https://github.com/eozilla/eozilla/issues/264))
 - Cuiman-launched apps now reject changes to the authenticated proxy URL or
   browser authentication settings, including during connection-error recovery.
   Actionable errors explain how to restore the proxy connection instead of
   allowing direct service requests that could cause CORS or authentication errors.
-  Related to [eozilla #258](https://github.com/eo-tools/eozilla/issues/258).
+  Related to [eozilla #258](https://github.com/eozilla/eozilla/issues/258).
 - Process inputs with `maxOccurs: 1` now retain their declared schema instead
   of being wrapped in an extra array. This preserves scalar values and
   array-valued inputs when submitting process requests. (#110)
@@ -27,6 +27,8 @@
 
 ### Other Changes
 
+- The repo's GitHub organsisation name changed from `eo-tools` to `eozilla`.
+  Links have been updated accordingly.
 - Added `./github/CODEOWNERS` file.
 
 
@@ -139,7 +141,7 @@
   browser session storage instead of local storage. They remain available after
   a reload in the same tab, but must be entered again in a new browser session.
 - Generated string inputs now report `minLength` validation errors, and invalid
-  process inputs are rejected locally before execution. (eo-tools/eozilla#105)
+  process inputs are rejected locally before execution. (eozilla/eozilla#105)
 - Nullable fields with a `default` value of `null` can now be enabled and
   initialized with a suitable non-null value. (#62)
 - The app can now be served from dynamic base paths, such as those used by

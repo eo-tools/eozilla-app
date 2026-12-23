@@ -2,9 +2,9 @@
 
 The Eozilla App project welcomes contributions of any form, as long as you respect our [Code of Conduct](CODE_OF_CONDUCT.md) and follow these guidelines.
 
-If you have suggestions, ideas, feature requests, or have found a bug, please [open an issue](https://github.com/eo-tools/eozilla-app/issues).
+If you have suggestions, ideas, feature requests, or have found a bug, please [open an issue](https://github.com/eozilla/eozilla-app/issues).
 
-If you would like to submit code or documentation changes, please open a [pull request](https://github.com/eo-tools/eozilla-app/pulls). Code and configuration changes should be linked to a corresponding issue.
+If you would like to submit code or documentation changes, please open a [pull request](https://github.com/eozilla/eozilla-app/pulls). Code and configuration changes should be linked to a corresponding issue.
 
 ## Development workspace
 
