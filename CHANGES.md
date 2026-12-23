@@ -27,6 +27,8 @@
 
 ### Other Changes
 
+- The repo's GitHub organsisation name changed from `eo-tools` to `eozilla`.
+  Links have been updated accordingly.
 - Added `./github/CODEOWNERS` file.
 
 
