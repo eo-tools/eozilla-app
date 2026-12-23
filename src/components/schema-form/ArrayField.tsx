@@ -12,6 +12,7 @@ import {
   Button,
   Flex,
   Group,
+  Input,
   Stack,
   TextInput,
 } from "@mantine/core";
@@ -28,7 +29,7 @@ import {
   type JsonValue,
 } from "@/utils/json";
 import { FieldShell } from "./FieldShell";
-import { getFieldValue, isArrayField } from "./fieldUtils";
+import { getFieldError, getFieldValue, isArrayField } from "./fieldUtils";
 import type { FieldRenderContext } from "./types";
 
 export type ArrayFieldMode = "input" | "editor";
@@ -72,6 +73,7 @@ function ArrayTextInputField({
       <Stack gap="xs">
         <TextInput
           value={textValue}
+          error={errorMessage ? undefined : getFieldError(ctx, value)}
           disabled={ctx.disabled}
           onChange={(event) => {
             const nextTextValue = event.currentTarget.value;
@@ -114,6 +116,24 @@ function ArrayEditorField({ ctx }: { ctx: FieldRenderContext }) {
   }
 
   const value = getArrayValue(ctx);
+  // Rows validate their own values. Only check the list size here.
+  const error = getFieldError(ctx, value, {
+    ...arrayField.schema,
+    items: undefined,
+  });
+  // Keep each field's edit state with its row.
+  const [keys, setRowKeys] = useState<number[]>([]);
+  const rowKeys = keys.length === value.length ? keys : value.map((_, i) => i);
+  const nextKey = useRef(-1);
+  const moveOrRemove = (from: number, to?: number) => {
+    const order = value.map((_, i) => i);
+    order.splice(from, 1);
+    if (to !== undefined) {
+      order.splice(to, 0, from);
+    }
+    setRowKeys(order.map((i) => rowKeys[i]));
+    ctx.onChange(order.map((i) => value[i]));
+  };
   const canAddMore =
     typeof arrayField.schema.maxItems !== "number" ||
     value.length < arrayField.schema.maxItems;
@@ -122,7 +142,7 @@ function ArrayEditorField({ ctx }: { ctx: FieldRenderContext }) {
     <FieldShell field={ctx.field} hideLabel={ctx.hideLabel}>
       <Stack gap="sm">
         {value.map((itemValue, index) => (
-          <Fragment key={index}>
+          <Fragment key={rowKeys[index]}>
             {ctx.generator.renderField(
               arrayField.items,
               itemValue,
@@ -144,9 +164,7 @@ function ArrayEditorField({ ctx }: { ctx: FieldRenderContext }) {
                       <ActionIcon
                         variant="default"
                         aria-label={`Move item ${index + 1} up`}
-                        onClick={() =>
-                          ctx.onChange(moveArrayItem(value, index, index - 1))
-                        }
+                        onClick={() => moveOrRemove(index, index - 1)}
                         disabled={disabled || index === 0}
                       >
                         <IconArrowUp size={14} />
@@ -154,9 +172,7 @@ function ArrayEditorField({ ctx }: { ctx: FieldRenderContext }) {
                       <ActionIcon
                         variant="default"
                         aria-label={`Move item ${index + 1} down`}
-                        onClick={() =>
-                          ctx.onChange(moveArrayItem(value, index, index + 1))
-                        }
+                        onClick={() => moveOrRemove(index, index + 1)}
                         disabled={disabled || index === value.length - 1}
                       >
                         <IconArrowDown size={14} />
@@ -165,9 +181,7 @@ function ArrayEditorField({ ctx }: { ctx: FieldRenderContext }) {
                         variant="default"
                         color="red"
                         aria-label={`Remove item ${index + 1}`}
-                        onClick={() =>
-                          ctx.onChange(removeArrayItem(value, index))
-                        }
+                        onClick={() => moveOrRemove(index)}
                         disabled={
                           disabled ||
                           value.length <= (arrayField.schema.minItems ?? 0)
@@ -185,16 +199,18 @@ function ArrayEditorField({ ctx }: { ctx: FieldRenderContext }) {
         <Button
           variant="default"
           leftSection={<IconPlus size={14} />}
-          onClick={() =>
+          onClick={() => {
+            setRowKeys([...rowKeys, nextKey.current--]);
             ctx.onChange([
               ...value,
               createJsonValueForSchema(arrayField.items.schema),
-            ])
-          }
+            ]);
+          }}
           disabled={ctx.disabled || !canAddMore}
         >
           Add item
         </Button>
+        {error && <Input.Error>{error}</Input.Error>}
       </Stack>
     </FieldShell>
   );
@@ -301,19 +317,4 @@ function replaceArrayItem(
   return value.map((item, itemIndex) =>
     itemIndex === index ? nextValue : item,
   );
-}
-
-function removeArrayItem(value: JsonArray, index: number) {
-  return value.filter((_, itemIndex) => itemIndex !== index);
-}
-
-function moveArrayItem(value: JsonArray, fromIndex: number, toIndex: number) {
-  if (toIndex < 0 || toIndex >= value.length) {
-    return value;
-  }
-
-  const nextValue = [...value];
-  const [item] = nextValue.splice(fromIndex, 1);
-  nextValue.splice(toIndex, 0, item);
-  return nextValue;
 }

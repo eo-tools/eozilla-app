@@ -6,6 +6,8 @@
 
 ### Fixes
 
+- Process forms show inline errors as you edit each field. Run also reveals
+  errors in untouched fields. (#120)
 - Process input tabs remain selectable when `oneOf` or `anyOf` options share
   a type or default value, including text, date, and date-time options.
   (#117, [eozilla #266](https://github.com/eo-tools/eozilla/issues/266))

@@ -1,4 +1,4 @@
-import { createElement, Fragment, type ReactElement } from "react";
+import { createElement, Fragment, useState, type ReactElement } from "react";
 
 import { useConditionalUiState } from "@/components/dynamic-expressions";
 import type { Field } from "@/utils/field";
@@ -45,7 +45,10 @@ export class FieldFactoryRegistry {
 }
 
 export class DefaultSchemaFormGenerator implements SchemaFormGenerator {
-  constructor(private readonly registry: FieldFactoryRegistry) {}
+  constructor(
+    private readonly registry: FieldFactoryRegistry,
+    private readonly showInlineErrors = true,
+  ) {}
 
   renderField(
     field: Field,
@@ -75,6 +78,7 @@ export class DefaultSchemaFormGenerator implements SchemaFormGenerator {
         parentDisabled || field.disabled === true || field.enabled === false,
       hideLabel: options.hideLabel,
       hideAdvanced: options.hideAdvanced,
+      showInlineErrors: this.showInlineErrors,
     };
     if (field.dynamicExpressions) {
       return createElement(DynamicFieldRenderer, {
@@ -86,12 +90,30 @@ export class DefaultSchemaFormGenerator implements SchemaFormGenerator {
       });
     }
     return wrapField(
-      factory.render(ctx),
+      createElement(FieldRenderer, { factory, ctx }),
       ctx.disabled,
       options.className,
       options.container,
     );
   }
+}
+
+function FieldRenderer({
+  factory,
+  ctx,
+}: {
+  factory: FieldFactory;
+  ctx: FieldRenderContext;
+}) {
+  const [edited, setEdited] = useState(false);
+  return factory.render({
+    ...ctx,
+    showInlineErrors: ctx.showInlineErrors || edited,
+    onChange(value) {
+      setEdited(true);
+      ctx.onChange(value);
+    },
+  });
 }
 
 function DynamicFieldRenderer({
@@ -122,7 +144,10 @@ function DynamicFieldRenderer({
     return null;
   }
   return wrapField(
-    factory.render({ ...ctx, disabled: state.disabled }),
+    createElement(FieldRenderer, {
+      factory,
+      ctx: { ...ctx, disabled: state.disabled },
+    }),
     state.disabled,
     className,
     container,

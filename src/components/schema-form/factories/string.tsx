@@ -7,6 +7,7 @@ import { type StringSchema } from "@/utils/json";
 import { MapField } from "../MapField";
 import {
   getFieldDescription,
+  getFieldError,
   getFieldLabel,
   getFieldValue,
 } from "../fieldUtils";
@@ -57,6 +58,8 @@ function renderStringField(ctx: FieldRenderContext) {
     return renderDateTimeField(ctx, value);
   }
 
+  const error = getFieldError(ctx, value);
+
   if (schema.format === "password" || ctx.field.password) {
     return (
       <PasswordInput
@@ -65,7 +68,7 @@ function renderStringField(ctx: FieldRenderContext) {
         placeholder={ctx.field.placeholder}
         value={value}
         minLength={schema.minLength}
-        error={getMinLengthError(schema, value)}
+        error={error}
         disabled={ctx.disabled}
         onChange={(event) => ctx.onChange(event.currentTarget.value)}
       />
@@ -83,7 +86,7 @@ function renderStringField(ctx: FieldRenderContext) {
         maxRows={8}
         value={value}
         minLength={schema.minLength}
-        error={getMinLengthError(schema, value)}
+        error={error}
         disabled={ctx.disabled}
         onChange={(event) => ctx.onChange(event.currentTarget.value)}
       />
@@ -97,18 +100,11 @@ function renderStringField(ctx: FieldRenderContext) {
       placeholder={ctx.field.placeholder}
       value={value}
       minLength={schema.minLength}
-      error={getMinLengthError(schema, value)}
+      error={error}
       disabled={ctx.disabled}
       onChange={(event) => ctx.onChange(event.currentTarget.value)}
     />
   );
-}
-
-function getMinLengthError(schema: StringSchema, value: string) {
-  if (typeof schema.minLength === "number" && value.length < schema.minLength) {
-    return `Must be at least ${schema.minLength} characters.`;
-  }
-  return undefined;
 }
 
 function renderDateField(ctx: FieldRenderContext, value: string) {
@@ -118,6 +114,7 @@ function renderDateField(ctx: FieldRenderContext, value: string) {
       description={getFieldDescription(ctx.field)}
       placeholder={ctx.field.placeholder}
       value={toDateValue(value)}
+      error={getFieldError(ctx, value)}
       valueFormat="YYYY-MM-DD"
       clearable={Boolean(ctx.field.schema.nullable)}
       disabled={ctx.disabled}
@@ -135,6 +132,7 @@ function renderTimeField(ctx: FieldRenderContext, value: string) {
       description={getFieldDescription(ctx.field)}
       placeholder={ctx.field.placeholder}
       value={toTimeValue(value)}
+      error={getFieldError(ctx, value)}
       withSeconds
       disabled={ctx.disabled}
       onChange={(event) => {
@@ -151,6 +149,7 @@ function renderDateTimeField(ctx: FieldRenderContext, value: string) {
       description={getFieldDescription(ctx.field)}
       placeholder={ctx.field.placeholder}
       value={toDateTimePickerValue(value)}
+      error={getFieldError(ctx, value)}
       valueFormat="YYYY-MM-DD HH:mm:ss"
       withSeconds
       clearable={Boolean(ctx.field.schema.nullable)}

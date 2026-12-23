@@ -27,20 +27,20 @@ describe("validateJsonValue", () => {
 
   it("enforces numeric and string bounds", () => {
     expect(() =>
-      validateJsonValue("count", 1, {
+      validateJsonValue("count", 2, {
         type: "number",
         minimum: 2,
         minimumExcluded: true,
       } as JsonSchema),
-    ).toThrowError("count must not be less than 2");
+    ).toThrowError("count must be greater than 2");
 
     expect(() =>
-      validateJsonValue("count", 4, {
+      validateJsonValue("count", 3, {
         type: "number",
         maximum: 3,
         maximumExcluded: true,
       } as JsonSchema),
-    ).toThrowError("count must not be greater than 3");
+    ).toThrowError("count must be less than 3");
 
     expect(() =>
       validateJsonValue("name", "abc", {

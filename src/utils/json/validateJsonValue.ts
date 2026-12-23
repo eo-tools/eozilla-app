@@ -44,14 +44,14 @@ export function validateJsonValue(
       const eq = !schema.minimumExcluded;
       validateCondition(
         (!eq && value > schema.minimum) || (eq && value >= schema.minimum),
-        `${name} must not be less than${eq ? " or equal to" : ""} ${schema.minimum}`,
+        `${name} must be ${eq ? "at least" : "greater than"} ${schema.minimum}`,
       );
     }
     if (isNumber(schema.maximum)) {
       const eq = !schema.maximumExcluded;
       validateCondition(
         (!eq && value < schema.maximum) || (eq && value <= schema.maximum),
-        `${name} must not be greater than${eq ? " or equal to" : ""} ${schema.maximum}`,
+        `${name} must be ${eq ? "at most" : "less than"} ${schema.maximum}`,
       );
     }
     // ok

@@ -33,7 +33,7 @@ import { validateJsonValue } from "@/utils/json";
 
 export default function ProcessPanel() {
   const processesState = useActiveProcessDescription();
-  const { processDescription } = processesState;
+  const { processDescription, service } = processesState;
   const processRequests = useProcessRequests();
   const setProcessRequest = useSetProcessRequest();
   const activeProcessInputs = useActiveProcessInputs();
@@ -45,6 +45,21 @@ export default function ProcessPanel() {
   const processEditorMode = useProcessEditorMode();
   const [openedSubPanels, setOpenedSubPanels] = useState(["inputs", "outputs"]);
   const [showAdvancedInputs, setShowAdvancedInputs] = useState(false);
+  const initialValidation = (formKey: number) => ({
+    processId,
+    service,
+    formKey,
+    showErrors: false,
+  });
+  const [inlineValidation, setInlineValidation] = useState(() =>
+    initialValidation(0),
+  );
+  if (
+    inlineValidation.processId !== processId ||
+    inlineValidation.service !== service
+  ) {
+    setInlineValidation(initialValidation(inlineValidation.formKey + 1));
+  }
   const inputsField = useMemo(
     () =>
       processDescription
@@ -85,6 +100,7 @@ export default function ProcessPanel() {
       return;
     }
 
+    setInlineValidation({ ...inlineValidation, showErrors: true });
     try {
       validateJsonValue(
         inputsField.name,
@@ -115,7 +131,14 @@ export default function ProcessPanel() {
           isSubmitting={isSubmitting}
           canExecute={canExecute}
           onExecute={handleExecuteProcess}
-          setProcessRequest={setProcessRequest}
+          setProcessRequest={(nextProcessId, request) => {
+            setInlineValidation((current) =>
+              current.processId === nextProcessId && current.service === service
+                ? initialValidation(current.formKey + 1)
+                : current,
+            );
+            setProcessRequest(nextProcessId, request);
+          }}
           processEditorMode={processEditorMode}
           onSetProcessEditorMode={setProcessEditorMode}
           hasAdvancedInputs={hasAdvancedInputs}
@@ -138,10 +161,12 @@ export default function ProcessPanel() {
                   setValues={setOpenedSubPanels}
                 >
                   <ProcessInputsSubPanel
+                    key={inlineValidation.formKey}
                     processDescription={processDescription}
                     processInputs={activeProcessInputs || {}}
                     setProcessInput={setProcessRequestInput}
                     processEditorMode={processEditorMode}
+                    showInlineErrors={inlineValidation.showErrors}
                     hideAdvancedInputs={
                       hasAdvancedInputs && !showAdvancedInputs
                     }

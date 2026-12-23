@@ -72,6 +72,7 @@ describe.skipIf(typeof document === "undefined")("process input tabs", () => {
         <GeneratedProcessInputsView
           processInputs={inputs}
           inputsField={field}
+          showInlineErrors={true}
           setProcessInput={(name, value) => {
             onSetInput(name, value);
             setInputs({ ...inputs, [name]: value });
@@ -146,6 +147,7 @@ describe.skipIf(typeof document === "undefined")("process input tabs", () => {
           <MantineProvider env="test">
             <GeneratedProcessInputsView
               processInputs={inputs}
+              showInlineErrors={true}
               inputsField={field}
               setProcessInput={setProcessInput}
             />
